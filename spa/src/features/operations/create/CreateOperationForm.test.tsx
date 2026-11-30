@@ -138,11 +138,14 @@ describe("CreateOperationForm", () => {
         dom.container.querySelector("fieldset:not([hidden]) #operation-date"),
       ).not.toBeNull();
       await setValue(element("#operation-date"), "03/11/2026");
-      if (type === "rental") {
+      if (type === "rental" || type === "repair") {
         await submit();
         expect(
           dom.container.querySelector("fieldset:not([hidden]) #operation-date"),
         ).not.toBeNull();
+        await setValue(element("#operation-service-start"), "04/11/2026");
+        await submit();
+        expect(dom.container.querySelector("#operation-date")).not.toBeNull();
       }
       await setValue(element("#operation-service-start"), "04/11/2026");
       await setValue(element("#operation-service-end"), "03/11/2026");
@@ -396,6 +399,8 @@ describe("CreateOperationForm", () => {
     await setValue(element("#operation-client"), "Ada");
     await act(() => new Promise((resolve) => setTimeout(resolve, 400)));
     await click(element('[role="option"]'));
+    await setValue(element("#operation-service-start"), "04/11/2026");
+    await setValue(element("#operation-service-end"), "08/11/2026");
     await submit();
     expect(
       (element("#operation-send-quote-email") as HTMLInputElement).disabled,

@@ -144,6 +144,20 @@ describe("users page interactions", () => {
       </AdminToastProvider>,
     );
     await click(button(fr.createUserButton));
+    for (const [id, label] of [
+      ["user-firstname", fr.usersFirstname],
+      ["user-lastname", fr.usersLastname],
+      ["user-email", fr.usersEmail],
+      ["user-password", fr.usersPassword],
+      ["user-role", fr.usersRole],
+    ]) {
+      expect(
+        element(`label[for="${id}"]`).textContent?.startsWith(`${label}*`),
+      ).toBe(true);
+      expect(
+        (element(`#${id}`) as HTMLInputElement | HTMLSelectElement).required,
+      ).toBe(true);
+    }
     await setValue(element("#user-firstname"), "Ada");
     await setValue(element("#user-lastname"), "Martin");
     await setValue(element("#user-email"), "ada@example.test");

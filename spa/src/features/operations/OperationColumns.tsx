@@ -37,7 +37,8 @@ export function useOperationColumns({
       render: (item) => (
         <RepairDates
           createdAt={item.serviceStartAt ?? item.date}
-          closedAt={item.serviceEndAt}
+          closedAt={item.closedAt}
+          estimatedEndAt={item.serviceEndAt}
           language={i18n.language}
           servicePeriod={type === "rental"}
         />

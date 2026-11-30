@@ -44,6 +44,15 @@ describe("support page", () => {
       </AdminToastProvider>,
     );
     await click(button(fr.supportNewRequest));
+    for (const [id, label] of [
+      ["support-title-input", fr.supportRequestTitle],
+      ["support-description", fr.supportDescription],
+    ]) {
+      expect(element(`label[for="${id}"]`).textContent).toBe(`${label}*`);
+      expect(
+        (element(`#${id}`) as HTMLInputElement | HTMLTextAreaElement).required,
+      ).toBe(true);
+    }
     await click(element('input[value="BUG"]'));
     await setValue(element("#support-title-input"), "Broken screen");
     await setValue(element("#support-description"), "Cannot open the page");

@@ -18,11 +18,16 @@ import {
 import { AdminToastProvider } from "@/shared/ui/AdminToast";
 import { BillingLinesEditor } from "./create/BillingLinesEditor";
 import { OperationLinesTable } from "./detail/OperationLinesTable";
+import { useOperationColumns } from "./OperationColumns";
 import { OperationEmailButton } from "./OperationEmail";
 import { operationFiltersFromSearch } from "./OperationFilters";
 import { OperationsPage } from "./OperationsPage";
 import { createBillingOperation, RepairsPage } from "./testing";
-import type { BillingOperationDTO } from "./types";
+import type {
+  BillingDocumentType,
+  BillingOperationDTO,
+  BillingOperationListItemDTO,
+} from "./types";
 
 let dom: TestDom | undefined;
 const originalFetch = globalThis.fetch;
@@ -90,6 +95,19 @@ describe("operation status tabs", () => {
 
 const operation = createBillingOperation();
 
+function GridDateCell({
+  type,
+  item,
+}: {
+  type: BillingDocumentType;
+  item: BillingOperationListItemDTO;
+}) {
+  const dateColumn = useOperationColumns({ type }).find(
+    (column) => column.key === "date",
+  );
+  return <>{dateColumn?.render(item)}</>;
+}
+
 function renderDetail(value: BillingOperationDTO) {
   return renderTranslated(
     <OperationDetail
@@ -106,6 +124,26 @@ function renderDetail(value: BillingOperationDTO) {
 }
 
 describe("rental repair-style UI", () => {
+  it.each(["repair", "sale", "purchase", "rental"] as const)(
+    "uses the estimated end and actual closure separately in the %s grid",
+    (type) => {
+      const item = { ...operation, type, closedAt: null };
+      const open = renderTranslated(<GridDateCell type={type} item={item} />);
+      expect(open).toContain("À faire:");
+      expect(open).toContain("08/10/2026");
+      expect(open).not.toContain("Clôture:");
+
+      const closed = renderTranslated(
+        <GridDateCell
+          type={type}
+          item={{ ...item, closedAt: Date.UTC(2026, 9, 31, 12) }}
+        />,
+      );
+      expect(closed).toContain("Clôture: 31/10/2026");
+      expect(closed).not.toContain("08/10/2026");
+      expect(closed).not.toContain("À faire:");
+    },
+  );
   it.each(["repair", "sale", "purchase", "rental"] as const)(
     "displays saved service dates for %s ahead of automatic dates",
     (type) => {
@@ -130,6 +168,23 @@ describe("rental repair-style UI", () => {
     expect(html).toMatch(/id="operation-date"[^>]*placeholder="jj\/mm\/aaaa"/);
     expect(html).toContain("Passer à la facturation");
     expect(html).not.toContain('id="operation-line-description-1"');
+  });
+
+  it("requires and labels estimated service dates when creating a repair", () => {
+    const html = renderTranslated(
+      <AdminToastProvider>
+        <CreateOperationForm
+          type="repair"
+          saving={false}
+          onCancel={() => {}}
+          onSubmit={async () => {}}
+        />
+      </AdminToastProvider>,
+    );
+    expect(html).toContain(`${fr.estimatedServiceStartDate}*`);
+    expect(html).toContain(`${fr.estimatedServiceEndDate}*`);
+    expect(html).toMatch(/id="operation-service-start"[^>]*required=""/);
+    expect(html).toMatch(/id="operation-service-end"[^>]*required=""/);
   });
 
   it("shows separate planned and actual dates, document tabs and completion after Close", () => {

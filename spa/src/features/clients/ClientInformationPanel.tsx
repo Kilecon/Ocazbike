@@ -184,15 +184,13 @@ export function ClientInformationPanel({
 
       <form className="grid gap-5 p-5" onSubmit={onSubmit}>
         {!showTypeSelector && !editing ? (
-          <dl className="m-0 grid min-w-0 grid-cols-3 gap-x-6 gap-y-3 max-[45rem]:grid-cols-1">
+          <dl className="m-0 grid min-w-0 grid-cols-3 gap-x-6 gap-y-3 text-base leading-[1.3] max-[45rem]:grid-cols-1">
             {displayColumns.map(({ id, fields }) => (
               <div className="grid content-start gap-y-3" key={id}>
                 {fields.map(({ label, value }) => (
                   <div className="min-w-0" key={label}>
-                    <dt className="text-xs font-semibold text-muted">
-                      {label}
-                    </dt>
-                    <dd className="mt-0.5 mb-0 break-words text-sm text-foreground whitespace-pre-line">
+                    <dt className="font-medium text-muted">{label}</dt>
+                    <dd className="mt-0.5 mb-0 break-words text-foreground whitespace-pre-line">
                       {value}
                     </dd>
                   </div>
@@ -201,10 +199,10 @@ export function ClientInformationPanel({
             ))}
             {form.privatenote.trim() && (
               <div className="col-span-full min-w-0">
-                <dt className="text-xs font-semibold text-muted">
+                <dt className="font-medium text-muted">
                   {t("clientPrivateNote")}
                 </dt>
-                <dd className="mt-0.5 mb-0 break-words text-sm text-foreground whitespace-pre-line">
+                <dd className="mt-0.5 mb-0 break-words text-foreground whitespace-pre-line">
                   {form.privatenote.trim()}
                 </dd>
               </div>
@@ -219,7 +217,7 @@ export function ClientInformationPanel({
             <ClientTextField
               id="client-firstname"
               className="capitalize"
-              label={t("clientFirstName")}
+              label={`${t("clientFirstName")}*`}
               value={form.firstname}
               pattern={String.raw`.*\S.*`}
               required
@@ -231,7 +229,7 @@ export function ClientInformationPanel({
             <ClientTextField
               id="client-lastname"
               className="uppercase"
-              label={t("clientLastName")}
+              label={`${t("clientLastName")}*`}
               value={form.lastname}
               pattern={String.raw`.*\S.*`}
               required

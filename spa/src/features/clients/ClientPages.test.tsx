@@ -24,6 +24,24 @@ afterEach(async () => {
 const { hasElement, element, button, click, submit } = domQueries(() => dom);
 
 describe("client pages", () => {
+  it("marks the required first and last names in the client creation dialog", async () => {
+    globalThis.fetch = (async (_input) =>
+      json({ clients: [], page: 1, limit: 10, total: 0 })) as typeof fetch;
+    dom = await createDom("/admin/clients");
+    await dom.render(
+      <AdminToastProvider>
+        <Client360Page openCreate />
+      </AdminToastProvider>,
+    );
+    for (const [id, label] of [
+      ["client-firstname", fr.clientFirstName],
+      ["client-lastname", fr.clientLastName],
+    ]) {
+      expect(element(`label[for="${id}"]`).textContent).toBe(`${label}*`);
+      expect((element(`#${id}`) as HTMLInputElement).required).toBe(true);
+    }
+  });
+
   it("loads the client directory and displays professional business details", async () => {
     const requests: string[] = [];
     globalThis.fetch = (async (input) => {
@@ -75,8 +93,8 @@ describe("client pages", () => {
       phonenumber: "",
       address: "",
       addressComplement: "",
-      identityCardNumber: null,
-      privatenote: "",
+      identityCardNumber: "123",
+      privatenote: "Note client",
       isProfessional: false,
       siret: null,
       companyName: null,
@@ -104,7 +122,36 @@ describe("client pages", () => {
         </CurrentUserContext.Provider>
       </AdminToastProvider>,
     );
+    const details = element("dl");
+    const grid = element("table");
+    for (const style of ["text-base", "leading-[1.3]"]) {
+      expect(details.classList.contains(style)).toBe(true);
+      expect(grid.classList.contains(style)).toBe(true);
+    }
+    const labels = [...details.querySelectorAll("dt")];
+    expect(labels.map((label) => label.textContent)).toContain(
+      fr.clientIdentityCardNumber,
+    );
+    expect(details.textContent).toContain("Note client");
+    expect(details.textContent).not.toContain("(facultatif)");
+    expect(
+      labels.every(
+        (label) =>
+          label.classList.contains("font-medium") &&
+          label.classList.contains("text-muted"),
+      ),
+    ).toBe(true);
+    expect(details.querySelector("input, textarea")).toBeNull();
     await click(button(fr.editClient));
+    expect(
+      element('label[for="client-identity-card-number"]').textContent,
+    ).toBe(fr.clientIdentityCardNumber);
+    expect(element('label[for="client-address-complement"]').textContent).toBe(
+      "Complément d’adresse",
+    );
+    expect(
+      element('label[for="client-identity-card-number"]').textContent,
+    ).toBe("Numéro de carte d’identité");
     await setValue(element("#client-email"), "discard@example.test");
     await click(button(fr.cancel));
     await click(button(fr.editClient));

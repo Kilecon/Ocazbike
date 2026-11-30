@@ -122,7 +122,13 @@ export function CreateOperationForm({
   const [createQuote, setCreateQuote] = useState(true);
   const [sendQuoteEmail, setSendQuoteEmail] = useState(false);
   const selectedClientEmail = selectedClient?.email?.trim() ?? "";
-  const requiresServicePeriod = type === "rental";
+  const requiresServicePeriod = type === "rental" || type === "repair";
+  const startDateLabel = t(
+    type === "repair" ? "estimatedServiceStartDate" : "serviceStartDate",
+  );
+  const endDateLabel = t(
+    type === "repair" ? "estimatedServiceEndDate" : "serviceEndDate",
+  );
   const servicePeriodError = getServicePeriodError(
     serviceStartAt,
     serviceEndAt,
@@ -133,8 +139,8 @@ export function CreateOperationForm({
   ];
   const calendarLabel = {
     date: t("date"),
-    start: t("serviceStartDate"),
-    end: t("serviceEndDate"),
+    start: startDateLabel,
+    end: endDateLabel,
   }[activeDate];
   const changeCalendarDate = {
     date: setDate,
@@ -277,7 +283,7 @@ export function CreateOperationForm({
                   />
                 </label>
                 <label htmlFor="operation-service-start">
-                  {t("serviceStartDate")}
+                  {startDateLabel}
                   {requiresServicePeriod ? "*" : ""}
                   <DateInput
                     key={dateInputKeys.start}
@@ -290,7 +296,7 @@ export function CreateOperationForm({
                   />
                 </label>
                 <label htmlFor="operation-service-end">
-                  {t("serviceEndDate")}
+                  {endDateLabel}
                   {requiresServicePeriod ? "*" : ""}
                   <DateInput
                     key={dateInputKeys.end}

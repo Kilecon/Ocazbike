@@ -78,7 +78,7 @@ export function CreateSupportDialog({
           ))}
         </fieldset>
         <label className="oz-field" htmlFor="support-title-input">
-          {t("supportRequestTitle")}
+          {t("supportRequestTitle")}*
           <Input
             id="support-title-input"
             value={title}
@@ -89,7 +89,7 @@ export function CreateSupportDialog({
           />
         </label>
         <label className="oz-field" htmlFor="support-description">
-          {t("supportDescription")}
+          {t("supportDescription")}*
           <textarea
             id="support-description"
             className="oz-input min-h-[9.375rem] w-full resize-y px-3 py-2.5 text-foreground"

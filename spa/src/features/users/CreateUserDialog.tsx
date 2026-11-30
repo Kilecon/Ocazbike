@@ -45,7 +45,7 @@ export function CreateUserDialog({
         <Tooltip type="warn" message={t("adminAccountDeletionWarning")} />
         <div className="grid grid-cols-2 gap-3.5 max-[35rem]:grid-cols-1">
           <label className="oz-field" htmlFor="user-firstname">
-            {t("usersFirstname")}
+            {t("usersFirstname")}*
             <Input
               id="user-firstname"
               value={form.firstname}
@@ -56,7 +56,7 @@ export function CreateUserDialog({
             />
           </label>
           <label className="oz-field" htmlFor="user-lastname">
-            {t("usersLastname")}
+            {t("usersLastname")}*
             <Input
               id="user-lastname"
               value={form.lastname}
@@ -68,7 +68,7 @@ export function CreateUserDialog({
           </label>
         </div>
         <label className="oz-field" htmlFor="user-email">
-          {t("usersEmail")}
+          {t("usersEmail")}*
           <Input
             id="user-email"
             type="email"
@@ -79,7 +79,7 @@ export function CreateUserDialog({
           />
         </label>
         <label className="oz-field" htmlFor="user-password">
-          {t("usersPassword")}
+          {t("usersPassword")}*
           <Input
             id="user-password"
             type="password"
@@ -91,12 +91,13 @@ export function CreateUserDialog({
           />
         </label>
         <label className="oz-field" htmlFor="user-role">
-          {t("usersRole")}
+          {t("usersRole")}*
           <select
             id="user-role"
             className="oz-input h-10 w-full px-3 text-foreground"
             value={form.role}
             onChange={(event) => onChange("role", event.target.value)}
+            required
           >
             <option value="Subadmin">{t("roleSubadmin")}</option>
             <option value="Admin">{t("roleAdmin")}</option>
