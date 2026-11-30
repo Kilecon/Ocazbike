@@ -42,6 +42,20 @@ export function RepairDates({
       timeZone: "UTC",
     }).format(end);
   }
+  let endDateLabel: "serviceEndDate" | "repairDueDate" | "repairClosedDate";
+  if (servicePeriod && estimatedEndAt === undefined) {
+    endDateLabel = "serviceEndDate";
+  } else if (showEstimate) {
+    endDateLabel = "repairDueDate";
+  } else {
+    endDateLabel = "repairClosedDate";
+  }
+
+  let closedDate = "—";
+  if (!showEstimate && closedAt !== null) {
+    closedDate = formatLocalDate(closedAt, language);
+  }
+
   return (
     <div className="grid gap-1 text-sm">
       <span>
@@ -49,20 +63,11 @@ export function RepairDates({
         {formatLocalDate(createdAt, language)}
       </span>
       <span>
-        {t(
-          servicePeriod && estimatedEndAt === undefined
-            ? "serviceEndDate"
-            : showEstimate
-              ? "repairDueDate"
-              : "repairClosedDate",
-        )}
-        :{" "}
+        {t(endDateLabel)}:{" "}
         {showEstimate ? (
           <span className={estimateClass}>{formattedEstimate}</span>
-        ) : closedAt === null ? (
-          "—"
         ) : (
-          formatLocalDate(closedAt, language)
+          closedDate
         )}
       </span>
     </div>
