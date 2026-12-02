@@ -6,6 +6,9 @@ COPY package.json bun.lock ./
 RUN bun install --frozen-lockfile --ignore-scripts
 
 COPY . .
+# Resolved through the "@ocazbike/billing-documents" path of tsconfig.json.
+COPY --from=billing-documents src /packages/billing-documents/src
+COPY --from=billing-documents assets /packages/billing-documents/assets
 
 ARG BUN_PUBLIC_API_URL=http://localhost:3000
 ARG BUN_PUBLIC_APP_ID=my-spa
@@ -14,7 +17,8 @@ ENV BUN_PUBLIC_APP_ID=${BUN_PUBLIC_APP_ID}
 
 RUN bun run styles:build && bun run build.ts --no-sourcemap
 
-FROM oven/bun:1-distroless AS runtime
+# oven/bun:1.4.3-distroless, the Bun version of the builder stage.
+FROM oven/bun@sha256:1aaa515018b0b37d95dbdebd55d1b7f37ad258a6289ba63e4bc3b9c9e3038697 AS runtime
 
 WORKDIR /app
 

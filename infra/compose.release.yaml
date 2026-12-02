@@ -5,7 +5,7 @@ services:
     build:
       context: ../da
       additional_contexts:
-        document-templates: ../spa
+        billing-documents: ../packages/billing-documents
     restart: unless-stopped
     init: true
     #pids_limit: 100
@@ -22,6 +22,12 @@ services:
 
     environment:
       BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/bootstrap_admin_password
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      # The VPS reverse proxy reaches the API through Docker networks: the
+      # client address is read from X-Forwarded-For when sent from these ranges.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      REQUEST_RATE_LIMIT_MAX_REQUESTS: ${REQUEST_RATE_LIMIT_MAX_REQUESTS:-1200}
+      REQUEST_RATE_LIMIT_WINDOW_MS: ${REQUEST_RATE_LIMIT_WINDOW_MS:-900000}
       OTEL_SERVICE_NAME: elysia-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       LOG_LEVEL: info
@@ -39,15 +45,17 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3111}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       STORE_INFORMATION_INITIAL_DATA_FILE: /run/secrets/store_information_initial_data
-      # Same as production Gmail (implicit TLS + password file); only
-      # Mailpit's self-signed certificate is not verified.
-      SMTP_HOST: mailpit
-      SMTP_PORT: "1025"
+      # Mailpit by default, configured like production Gmail (implicit TLS +
+      # password file); only Mailpit's self-signed certificate is not verified.
+      # For real delivery, set SMTP_HOST=smtp.gmail.com, SMTP_PORT=465,
+      # SMTP_TLS_REJECT_UNAUTHORIZED=true, SMTP_USER and SMTP_FROM.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_SECURE: "true"
-      SMTP_TLS_REJECT_UNAUTHORIZED: "false"
-      SMTP_USER: ocazbike
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-false}
+      SMTP_USER: ${SMTP_USER:-ocazbike}
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
-      SMTP_FROM: Ocazbike <noreply@ocazbike.local>
+      SMTP_FROM: ${SMTP_FROM:-Ocazbike <noreply@ocazbike.local>}
       GOTENBERG_URL: http://gotenberg:3000
 
     networks:
@@ -158,6 +166,8 @@ services:
     build:
       context: ../spa
       dockerfile: Dockerfile
+      additional_contexts:
+        billing-documents: ../packages/billing-documents
       args:
         BUN_PUBLIC_API_URL: ${SPA_API_URL:-http://localhost:3000}
         BUN_PUBLIC_APP_ID: ${SPA_APP_ID:-my-spa}

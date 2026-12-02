@@ -1,12 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { useTranslation } from "react-i18next";
 import { clientsQuery } from "@/features/clients/queries";
+import { isClientSearchable } from "@/features/clients/search";
 import type { ClientListItemDTO } from "@/features/clients/types";
 import { useDebouncedValue } from "@/shared/lib/useDebouncedValue";
 import { Input } from "@/shared/ui/Input";
 import { useErrorToast } from "@/shared/ui/useErrorToast";
 
-/** Searches clients once three characters are typed and lists five matches. */
+/** Searches clients once a word of three characters is typed and lists five matches. */
 export function ClientPicker({
   search,
   selected,
@@ -22,7 +23,7 @@ export function ClientPicker({
   const term = search.trim();
   const debouncedTerm = useDebouncedValue(term, 350);
   const enabled =
-    !selected && debouncedTerm.length >= 3 && debouncedTerm === term;
+    !selected && isClientSearchable(debouncedTerm) && debouncedTerm === term;
   const matches = useQuery({
     ...clientsQuery({ page: 1, limit: 5, search: debouncedTerm }),
     enabled,

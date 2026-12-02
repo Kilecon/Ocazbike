@@ -24,7 +24,10 @@
     "noImplicitOverride": true,
 
     "paths": {
-      "@/*": ["./src/*"]
+      "@/*": ["./src/*"],
+      "@ocazbike/billing-documents": [
+        "../packages/billing-documents/src/index.ts"
+      ]
     },
 
     // Some stricter flags (disabled by default)

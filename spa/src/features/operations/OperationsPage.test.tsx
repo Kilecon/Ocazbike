@@ -554,7 +554,7 @@ describe("operation billing alignment", () => {
         lines={[
           {
             id: 1,
-            billingDocumentId: 1,
+            operationId: 1,
             description: "Pneu",
             quantity: "2",
             unitPrice: "24",

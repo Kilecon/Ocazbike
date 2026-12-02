@@ -3,6 +3,7 @@ import { Plus } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { ClientSearchInput } from "@/features/clients/ClientSearchInput";
+import { isClientSearchable } from "@/features/clients/search";
 import { Button } from "@/shared/ui/Button";
 import { Grid } from "@/shared/ui/Grid";
 import { PageHeader, PageShell } from "@/shared/ui/PageShell";
@@ -113,9 +114,13 @@ export function OperationsPage({
   }, [filters.search]);
 
   useEffect(() => {
-    if (searchInput.trim() === filters.search) return;
+    const search = searchInput.trim();
+    // Without a word of three characters, keep showing the previous results.
+    if (search === filters.search || (search && !isClientSearchable(search))) {
+      return;
+    }
     const timer = window.setTimeout(
-      () => changeFilters(filters.tab, filters.statuses, searchInput.trim()),
+      () => changeFilters(filters.tab, filters.statuses, search),
       350,
     );
     return () => window.clearTimeout(timer);
@@ -133,7 +138,10 @@ export function OperationsPage({
       page: listPage,
       limit: pageSize,
       statuses: clientId ? undefined : filters.statuses,
-      search: clientId ? undefined : filters.search,
+      search:
+        clientId || !isClientSearchable(filters.search)
+          ? undefined
+          : filters.search,
     }),
   );
   useErrorToast(operationsPage.error, t("operationsLoadError"));

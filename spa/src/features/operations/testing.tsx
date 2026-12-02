@@ -19,7 +19,7 @@ export function createBillingOperation(
     lines: [
       {
         id: 1,
-        billingDocumentId: 42,
+        operationId: 42,
         description: "Vélo",
         quantity: "1",
         unitPrice: "10",

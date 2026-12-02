@@ -1,10 +1,23 @@
 import { describe, expect, it } from "bun:test";
-import type { BillingSnapshotDTO } from "../operations/types";
-import { EMPTY_STORE_INFORMATION } from "../store-information/types";
 import { renderDocumentTemplateFromData } from "./render";
 import { documentDataFromSnapshot } from "./snapshot";
+import type { DocumentIssuer, IssuedDocument } from "./types";
 
-const snapshot: BillingSnapshotDTO = {
+const EMPTY_ISSUER: DocumentIssuer = {
+  name: "",
+  address: "",
+  phone: "",
+  secondaryPhone: "",
+  email: "",
+  siret: "",
+  apeCode: "",
+  vatNumber: "",
+  bankName: "",
+  iban: "",
+  bic: "",
+};
+
+const snapshot: IssuedDocument = {
   kind: "invoice",
   status: "unpaid",
   createdAt: 1793444400000,
@@ -71,7 +84,7 @@ describe("saved billing document rendering", () => {
               },
             },
             {
-              ...EMPTY_STORE_INFORMATION,
+              ...EMPTY_ISSUER,
               name: "EntrepriseInconnue <test>",
               iban: "BUYER-IBAN",
             },
@@ -127,7 +140,7 @@ describe("saved billing document rendering", () => {
           },
         },
         {
-          ...EMPTY_STORE_INFORMATION,
+          ...EMPTY_ISSUER,
           name: "EntrepriseInconnue",
           iban: "STORE-IBAN",
         },
@@ -143,7 +156,7 @@ describe("saved billing document rendering", () => {
   });
 
   it("uses saved client, lines, discounts and totals and never marks unpaid invoices as paid", () => {
-    const data = documentDataFromSnapshot(snapshot, EMPTY_STORE_INFORMATION);
+    const data = documentDataFromSnapshot(snapshot, EMPTY_ISSUER);
     expect(data.billingDocument).toMatchObject({
       number: "FAC202600042",
       subtotal: "40.00",
@@ -161,6 +174,34 @@ describe("saved billing document rendering", () => {
     expect(html).not.toContain("{{");
   });
 
+  it("splits the issued total exactly into subtotal and VAT", () => {
+    const { billingDocument } = documentDataFromSnapshot(
+      {
+        ...snapshot,
+        payload: {
+          ...snapshot.payload,
+          // 1.5 × 0.67 = 1.005 excluding VAT, 1.06 including 5.5% VAT.
+          lines: [
+            {
+              description: "Câble",
+              quantity: "1.5",
+              unitPrice: "0.67",
+              vatRate: "5.5",
+              total: "1.06",
+            },
+          ],
+        },
+      },
+      EMPTY_ISSUER,
+    );
+    expect(billingDocument).toMatchObject({
+      subtotal: "1.01",
+      taxTotal: "0.05",
+      total: "1.06",
+      lines: [{ unitPriceIncludingTax: "0.71", total: "1.06" }],
+    });
+  });
+
   it("uses current payment metadata outside the immutable JSON", () => {
     const data = documentDataFromSnapshot(
       {
@@ -169,7 +210,7 @@ describe("saved billing document rendering", () => {
         paymentMethod: "free",
         paidAt: 1793530800000,
       },
-      EMPTY_STORE_INFORMATION,
+      EMPTY_ISSUER,
     );
     const html = renderDocumentTemplateFromData("invoice", "client", data);
     expect(html).toContain("Acquittée");
@@ -192,7 +233,7 @@ describe("saved billing document rendering", () => {
               client: { ...client, isProfessional },
             },
           },
-          EMPTY_STORE_INFORMATION,
+          EMPTY_ISSUER,
         );
         const html = renderDocumentTemplateFromData(
           "quote",
@@ -226,10 +267,7 @@ describe("saved billing document rendering", () => {
       { ...snapshot.payload, type: "invalid" },
     ]) {
       expect(() =>
-        documentDataFromSnapshot(
-          { ...snapshot, payload },
-          EMPTY_STORE_INFORMATION,
-        ),
+        documentDataFromSnapshot({ ...snapshot, payload }, EMPTY_ISSUER),
       ).toThrow();
     }
   });

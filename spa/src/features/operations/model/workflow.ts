@@ -4,11 +4,10 @@ export type OperationSuccessMessage =
   | "quoteAccepted"
   | "quoteRejected"
   | "operationCompleted"
-  | "invoiceCreated"
   | "operationPaid";
 
 export interface OperationTransition {
-  label: "acceptQuote" | "rejectQuote" | "completeOperation" | "createInvoice";
+  label: "acceptQuote" | "rejectQuote" | "completeOperation";
   transition: "accept" | "reject" | "complete";
   success: OperationSuccessMessage;
 }
@@ -48,26 +47,13 @@ export function availableTransitions(
           success: "operationCompleted",
         },
       ];
-    case "completed":
-      // Legacy operations completed before invoices were created automatically.
-      return invoiceOf(operation)
-        ? []
-        : [
-            {
-              label: "createInvoice",
-              transition: "complete",
-              success: "invoiceCreated",
-            },
-          ];
     default:
       return [];
   }
 }
 
 export function awaitsPayment(operation: WorkflowOperation): boolean {
-  return (
-    operation.status === "completed" || operation.status === "payment_pending"
-  );
+  return operation.status === "payment_pending";
 }
 
 export function hasZeroTotal(operation: WorkflowOperation): boolean {

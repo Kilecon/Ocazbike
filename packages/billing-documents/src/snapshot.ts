@@ -1,6 +1,9 @@
-import type { BillingSnapshotDTO } from "../operations/types";
-import type { StoreInformation } from "../store-information/types";
-import type { DocumentTemplateData } from "./types";
+import { formatCents, lineTotalCents, parseCents } from "./pricing";
+import type {
+  DocumentIssuer,
+  DocumentTemplateData,
+  IssuedDocument,
+} from "./types";
 
 function record(value: unknown): Record<string, unknown> {
   if (!value || typeof value !== "object" || Array.isArray(value)) {
@@ -19,17 +22,14 @@ function nullableText(value: unknown): string | null {
   return value === null || value === undefined ? null : text(value);
 }
 
-function amount(value: unknown): number {
-  const result = Number(text(value));
-  if (!Number.isFinite(result) || String(value).trim() === "") {
-    throw new Error("Invalid billing document amount");
-  }
-  return result;
+function cents(value: bigint | null): bigint {
+  if (value === null) throw new Error("Invalid billing document amount");
+  return value;
 }
 
 export function documentDataFromSnapshot(
-  snapshot: BillingSnapshotDTO,
-  storeInformation: StoreInformation,
+  snapshot: IssuedDocument,
+  storeInformation: DocumentIssuer,
 ): DocumentTemplateData {
   const { payload } = snapshot;
   const operationType = payload.type;
@@ -49,26 +49,31 @@ export function documentDataFromSnapshot(
   ) {
     throw new TypeError("Invalid billing document client or lines");
   }
-  let subtotalCents = 0;
-  let totalCents = 0;
+  // Exact cents: the VAT of a line is its issued total minus quantity × unit
+  // price excluding VAT, so the subtotal and the VAT always add up to the total.
+  let subtotalCents = 0n;
+  let totalCents = 0n;
   const lines = payload.lines.map((value: unknown) => {
     const line = record(value);
-    const quantity = amount(line.quantity);
-    const unitPrice = amount(line.unitPrice);
-    const vat = amount(line.vatRate);
-    const total = amount(line.total);
-    if (quantity <= 0 || vat < 0 || vat > 100) {
+    const quantity = text(line.quantity);
+    const unitPrice = text(line.unitPrice);
+    const vatRate = text(line.vatRate);
+    const total = cents(parseCents(text(line.total)));
+    if (Number(quantity) <= 0 || Number(vatRate) > 100) {
       throw new Error("Invalid billing document quantity or VAT");
     }
-    const totalExcludingTax = total / (1 + vat / 100);
-    subtotalCents += Math.round(totalExcludingTax * 100);
-    totalCents += Math.round(total * 100);
+    subtotalCents += cents(
+      lineTotalCents({ quantity, unitPrice, vatRate: "0" }),
+    );
+    totalCents += total;
     return {
       description: text(line.description),
-      quantity,
-      unitPriceExcludingTax: unitPrice,
-      unitPriceIncludingTax: (unitPrice * (1 + vat / 100)).toFixed(2),
-      total: total.toFixed(2),
+      quantity: Number(quantity),
+      unitPriceExcludingTax: Number(unitPrice),
+      unitPriceIncludingTax: formatCents(
+        cents(lineTotalCents({ quantity: "1", unitPrice, vatRate })),
+      ),
+      total: formatCents(total),
     };
   });
   const date = payload.date;
@@ -108,9 +113,9 @@ export function documentDataFromSnapshot(
       validUntil,
       settledDate: snapshot.paidAt,
       lines,
-      subtotal: (subtotalCents / 100).toFixed(2),
-      taxTotal: ((totalCents - subtotalCents) / 100).toFixed(2),
-      total: (totalCents / 100).toFixed(2),
+      subtotal: formatCents(subtotalCents),
+      taxTotal: formatCents(totalCents - subtotalCents),
+      total: formatCents(totalCents),
       status: snapshot.status,
       paymentMethod: snapshot.paymentMethod,
       legalNotices: nullableText(payload.comment) ?? undefined,

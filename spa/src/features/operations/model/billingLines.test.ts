@@ -13,6 +13,10 @@ describe("billing line calculations", () => {
   it("computes the amount including VAT, or nothing for invalid input", () => {
     expect(amountForLine(line)).toBe("63.30");
     expect(amountForLine({ ...line, unitPrice: "abc" })).toBe("");
+    // 1.5 × 0.67 = 1.005: rounded like the API, not down by floating point.
+    expect(
+      amountForLine({ quantity: "1.5", unitPrice: "0.67", vatRate: "0" }),
+    ).toBe("1.01");
   });
 
   it("derives a negative discount line only for a positive discount", () => {

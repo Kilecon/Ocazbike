@@ -27,10 +27,6 @@ export interface ClientPageDTO {
   total: number;
 }
 
-export type ClientDTO = ClientDetailDTO & {
-  modifiedByUserId: number | null;
-};
-
 export interface ClientFieldsInputDTO {
   firstname: string;
   lastname: string;

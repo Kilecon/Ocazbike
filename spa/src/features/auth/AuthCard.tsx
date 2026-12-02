@@ -1,6 +1,6 @@
+import { ocazbikeLogo as logoUrl } from "@ocazbike/billing-documents";
 import type { ReactNode } from "react";
 import { useTranslation } from "react-i18next";
-import logoUrl from "../../../public/assets/ocazbike-logo.png";
 
 /** Centered card with the brand, used by the sign-in screens. */
 export function AuthCard({

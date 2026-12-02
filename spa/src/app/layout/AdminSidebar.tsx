@@ -1,3 +1,4 @@
+import { ocazbikeLogo as logoUrl } from "@ocazbike/billing-documents";
 import { Link, useRouterState } from "@tanstack/react-router";
 import {
   ArrowLeftRight,
@@ -26,7 +27,6 @@ import type { BillingOperationCountsDTO } from "@/features/operations/types";
 import { useTheme } from "@/shared/theme/theme";
 import { Badge } from "@/shared/ui/Badge";
 import { useErrorToast } from "@/shared/ui/useErrorToast";
-import logoUrl from "../../../public/assets/ocazbike-logo.png";
 
 const viewItem = {
   key: "adminView360",

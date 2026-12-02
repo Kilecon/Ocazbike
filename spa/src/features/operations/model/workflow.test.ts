@@ -31,21 +31,10 @@ describe("operation workflow", () => {
     expect(labels(createBillingOperation({ status: "in_progress" }))).toEqual([
       "completeOperation",
     ]);
-    expect(
-      labels(createBillingOperation({ status: "completed", snapshots: [] })),
-    ).toEqual(["createInvoice"]);
-    expect(
-      labels(
-        createBillingOperation({
-          status: "completed",
-          snapshots: [snapshot({ kind: "invoice" })],
-        }),
-      ),
-    ).toEqual([]);
     expect(labels(createBillingOperation({ status: "paid" }))).toEqual([]);
   });
 
-  it("awaits payment of completed operations unless the total is zero", () => {
+  it("awaits payment of invoiced operations unless the total is zero", () => {
     const due = createBillingOperation({ status: "payment_pending" });
     expect(awaitsPayment(due)).toBe(true);
     expect(awaitsPayment(createBillingOperation({ status: "paid" }))).toBe(

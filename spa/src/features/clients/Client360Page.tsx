@@ -9,6 +9,7 @@ import { useErrorToast } from "@/shared/ui/useErrorToast";
 import { Client360Grid } from "./Client360Grid";
 import { ClientDetailPage } from "./ClientDetailPage";
 import { clientsQuery } from "./queries";
+import { isClientSearchable } from "./search";
 
 export function Client360Page({
   openCreate = false,
@@ -22,8 +23,8 @@ export function Client360Page({
   const [search, setSearch] = useState("");
   const term = search.trim();
   const debouncedTerm = useDebouncedValue(term, term ? 350 : 0);
-  // One or two characters are too broad: keep showing the previous results.
-  const searchable = debouncedTerm.length === 0 || debouncedTerm.length >= 3;
+  // Without a word of three characters, keep showing the previous results.
+  const searchable = !debouncedTerm || isClientSearchable(debouncedTerm);
   const clients = useQuery({
     ...clientsQuery({
       page,

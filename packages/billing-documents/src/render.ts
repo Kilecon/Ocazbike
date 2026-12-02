@@ -1,4 +1,3 @@
-import type { StoreInformation } from "../store-information/types";
 import { previewData } from "./fixtures";
 import {
   addressToHtml,
@@ -11,6 +10,7 @@ import { invoiceProTemplate } from "./templates/invoicePro";
 import { quoteClientTemplate } from "./templates/quoteClient";
 import { quoteProTemplate } from "./templates/quotePro";
 import type {
+  DocumentIssuer,
   DocumentTemplateAudience,
   DocumentTemplateData,
   DocumentTemplateLine,
@@ -26,7 +26,7 @@ export const documentTemplates: Record<
 };
 
 function storeInformationValues(
-  information: StoreInformation,
+  information: DocumentIssuer,
 ): Readonly<Record<string, string>> {
   const legalDetails = information.siret
     ? `SIRET : ${escapeHtml(information.siret)}`
@@ -89,7 +89,7 @@ function renderTemplateValues(
 export function renderDocumentTemplate(
   type: DocumentTemplateType,
   audience: DocumentTemplateAudience,
-  storeInformation: StoreInformation,
+  storeInformation: DocumentIssuer,
 ): string {
   return renderDocumentTemplateFromData(type, audience, {
     ...previewData[type][audience],

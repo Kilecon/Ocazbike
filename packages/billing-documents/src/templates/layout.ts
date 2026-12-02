@@ -1,5 +1,11 @@
-import logoUrl from "../../../../public/assets/ocazbike-logo.png";
+import logoUrl from "../../assets/ocazbike-logo.png";
 import { documentStyles } from "../styles";
+
+/**
+ * The Ocazbike logo, used by the documents and the SPA: a URL in the SPA
+ * bundle, a file path on the server.
+ */
+export const ocazbikeLogo: string = logoUrl;
 
 export const documentLogo = `<img class="logo" src="${logoUrl}" alt="OCAZBIKE" width="70" height="60">`;
 

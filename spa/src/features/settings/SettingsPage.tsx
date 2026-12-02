@@ -1,12 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
-import { Pencil, Printer } from "lucide-react";
-import { useMemo, useState } from "react";
-import { useTranslation } from "react-i18next";
 import {
   type DocumentTemplateAudience,
   type DocumentTemplateType,
   renderDocumentTemplate,
-} from "@/features/billing-documents";
+} from "@ocazbike/billing-documents";
+import { useQuery } from "@tanstack/react-query";
+import { Pencil, Printer } from "lucide-react";
+import { useMemo, useState } from "react";
+import { useTranslation } from "react-i18next";
 import { updateStoreInformation } from "@/features/store-information/api";
 import {
   storeInformationQuery,

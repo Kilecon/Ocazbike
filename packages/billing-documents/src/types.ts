@@ -1,4 +1,34 @@
-import type { StoreInformation } from "../store-information/types";
+/** The shop, as printed on its quotes and invoices. */
+export interface DocumentIssuer {
+  name: string;
+  address: string;
+  phone: string;
+  secondaryPhone: string;
+  email: string;
+  siret: string;
+  apeCode: string;
+  vatNumber: string;
+  bankName: string;
+  iban: string;
+  bic: string;
+}
+
+export type DocumentPaymentMethod =
+  | "card"
+  | "cheque"
+  | "bank_transfer"
+  | "cash"
+  | "free";
+
+/** An issued quote or invoice, as returned by the API. */
+export interface IssuedDocument {
+  kind: "quote" | "invoice";
+  status: string;
+  /** Immutable content captured when the document was issued. */
+  payload: Record<string, unknown>;
+  paymentMethod?: DocumentPaymentMethod | null;
+  paidAt?: number | null;
+}
 
 export type DocumentTemplateType = "invoice" | "quote";
 export type DocumentTemplateAudience = "client" | "pro";
@@ -36,11 +66,11 @@ export interface DocumentTemplateBillingDocument {
   total: number | string;
   legalNotices?: string;
   status?: string;
-  paymentMethod?: "card" | "cheque" | "bank_transfer" | "cash" | "free" | null;
+  paymentMethod?: DocumentPaymentMethod | null;
 }
 
 export interface DocumentTemplateData {
-  storeInformation: StoreInformation;
+  storeInformation: DocumentIssuer;
   client: DocumentTemplateClient;
   billingDocument: DocumentTemplateBillingDocument;
 }

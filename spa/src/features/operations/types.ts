@@ -1,9 +1,7 @@
-/** "completed" only remains on legacy operations awaiting their invoice. */
 export type BillingDocumentStatus =
   | "pending"
   | "cancelled"
   | "in_progress"
-  | "completed"
   | "payment_pending"
   | "paid";
 
@@ -23,7 +21,7 @@ export type BillingPaymentMethod =
 
 export interface BillingLineDTO {
   id: number;
-  billingDocumentId: number;
+  operationId: number;
   description: string;
   quantity: string;
   unitPrice: string;

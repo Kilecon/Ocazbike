@@ -1,10 +1,24 @@
 import { describe, expect, it } from "bun:test";
-import { EMPTY_STORE_INFORMATION } from "../store-information/types";
 import { addressToHtml } from "./format";
 import {
   renderDocumentTemplate,
   renderDocumentTemplateFromData,
 } from "./render";
+import type { DocumentIssuer } from "./types";
+
+const EMPTY_ISSUER: DocumentIssuer = {
+  name: "",
+  address: "",
+  phone: "",
+  secondaryPhone: "",
+  email: "",
+  siret: "",
+  apeCode: "",
+  vatNumber: "",
+  bankName: "",
+  iban: "",
+  bic: "",
+};
 
 describe("document templates", () => {
   it("adds line breaks before postal codes without losing adjacent address text", () => {
@@ -19,11 +33,7 @@ describe("document templates", () => {
   it("uses A4 dimensions on screen and paginates long documents when printing", () => {
     for (const type of ["invoice", "quote"] as const) {
       for (const audience of ["client", "pro"] as const) {
-        const html = renderDocumentTemplate(
-          type,
-          audience,
-          EMPTY_STORE_INFORMATION,
-        );
+        const html = renderDocumentTemplate(type, audience, EMPTY_ISSUER);
         expect(html).toContain(".sheet { width: 210mm; min-height: 297mm;");
         expect(html).toContain("@page { size: A4; margin: 15mm; }");
         expect(html).toMatch(
@@ -38,11 +48,7 @@ describe("document templates", () => {
   it("shows the OCAZBIKE logo in every template header", () => {
     for (const type of ["invoice", "quote"] as const) {
       for (const audience of ["client", "pro"] as const) {
-        const html = renderDocumentTemplate(
-          type,
-          audience,
-          EMPTY_STORE_INFORMATION,
-        );
+        const html = renderDocumentTemplate(type, audience, EMPTY_ISSUER);
         expect(html).toMatch(
           /<header class="topline">\s*<div class="brand-block">\s*<img class="logo" src="[^"]*ocazbike-logo[^"]*\.png" alt="OCAZBIKE"/,
         );
@@ -93,7 +99,7 @@ describe("document templates", () => {
   it("renders a client and its billing document from typed API data", () => {
     const html = renderDocumentTemplateFromData("invoice", "pro", {
       storeInformation: {
-        ...EMPTY_STORE_INFORMATION,
+        ...EMPTY_ISSUER,
         name: "EntrepriseInconnue",
         bankName: "BanqueInconnue",
         iban: "FR761234",

@@ -10,7 +10,6 @@ const statusColors: Record<
   rejected: "error",
   accepted: "success",
   in_progress: "info",
-  completed: "success",
   closed: "success",
   payment_pending: "warning",
   paid: "success",
