@@ -4,14 +4,17 @@ import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { storeInformation as storeInformationTable } from "../../../../shared/database/schema/storeInformation";
 import { accessTokenFrom } from "../../../../tests-helpers/authCookies";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
-import { loadAuthConfig } from "../../../auth/config";
+import { BcryptPasswordHasher } from "../../../auth/infrastructure/BcryptPasswordHasher";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "../../../auth/infrastructure/DrizzleAuthRepositories";
-import { BcryptPasswordHasher } from "../../../auth/password";
+import {
+  EMPTY_STORE_INFORMATION,
+  type StoreInformation,
+} from "../../domain/storeInformation";
 import { DrizzleStoreInformationRepository } from "../../infrastructure/DrizzleStoreInformationRepository";
-import { EMPTY_STORE_INFORMATION, type StoreInformation } from "../../model";
 
 const config = loadAuthConfig({
   JWT_SECRET: "store-information-test-secret-123456789",

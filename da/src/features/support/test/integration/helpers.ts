@@ -3,17 +3,15 @@ import { createApp } from "../../../../appFactory";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
 import { createTestRequest } from "../../../../tests-helpers/testRequest";
-import { loadAuthConfig } from "../../../auth/config";
+import type { User } from "../../../auth/domain/model";
+import { BcryptPasswordHasher } from "../../../auth/infrastructure/BcryptPasswordHasher";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "../../../auth/infrastructure/DrizzleAuthRepositories";
-import { BcryptPasswordHasher } from "../../../auth/password";
-import type { User } from "../../../auth/types";
-import type {
-  SupportNotifier,
-  SupportRequestRecord,
-} from "../../ISupportRequestRepository";
+import type { SupportNotifier } from "../../application/ports";
+import type { SupportRequestRecord } from "../../domain/supportRequest";
 import { DrizzleSupportRequestRepository } from "../../infrastructure/DrizzleSupportRequestRepository";
 
 const config = loadAuthConfig({
@@ -47,8 +45,7 @@ export function createSupportIntegrationFixture(name: string) {
     users,
     sessions,
     passwords,
-    supportRequests,
-    supportNotifier: notifier,
+    support: { requests: supportRequests, notifier },
   });
   const request = createTestRequest(app, config.appId);
   let admin!: User;

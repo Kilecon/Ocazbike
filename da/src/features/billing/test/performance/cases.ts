@@ -4,7 +4,7 @@ import type { PerformanceCase, PerformanceContext } from "./harness";
 import { makeInput } from "./harness";
 
 async function pending(context: PerformanceContext, index: number) {
-  const operation = await context.repository.createOperation({
+  const operation = await context.workflow.open({
     ...makeInput(context.clientId, index),
     createQuote: true,
   });
@@ -14,7 +14,7 @@ async function pending(context: PerformanceContext, index: number) {
 }
 
 async function ongoing(context: PerformanceContext, index: number) {
-  const operation = await context.repository.createOperation(
+  const operation = await context.workflow.open(
     makeInput(context.clientId, index),
   );
   expect(operation?.status).toBe("in_progress");
@@ -24,7 +24,7 @@ async function ongoing(context: PerformanceContext, index: number) {
 
 async function invoiced(context: PerformanceContext, index: number) {
   const id = await ongoing(context, index);
-  await context.repository.completeOperation(id);
+  await context.workflow.complete(id);
   return id;
 }
 
@@ -68,8 +68,8 @@ export const cases: PerformanceCase[] = [
   },
   {
     operation: "createOperation",
-    run: ({ repository, clientId }, _id, index) =>
-      repository.createOperation({
+    run: ({ workflow, clientId }, _id, index) =>
+      workflow.open({
         ...makeInput(clientId, index),
         createQuote: true,
       }),
@@ -77,21 +77,21 @@ export const cases: PerformanceCase[] = [
   {
     operation: "acceptQuote",
     prepare: pending,
-    run: ({ repository }, id) => repository.acceptQuote(id),
+    run: ({ workflow }, id) => workflow.acceptQuote(id),
   },
   {
     operation: "rejectQuote",
     prepare: pending,
-    run: ({ repository }, id) => repository.rejectQuote(id),
+    run: ({ workflow }, id) => workflow.rejectQuote(id),
   },
   {
     operation: "completeOperation",
     prepare: ongoing,
-    run: ({ repository }, id) => repository.completeOperation(id),
+    run: ({ workflow }, id) => workflow.complete(id),
   },
   {
     operation: "payOperation",
     prepare: invoiced,
-    run: ({ repository }, id) => repository.payOperation(id, "cash"),
+    run: ({ workflow }, id) => workflow.recordPayment(id, "cash"),
   },
 ];

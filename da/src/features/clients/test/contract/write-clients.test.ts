@@ -1,5 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { jsonBody } from "../../../../tests-helpers/jsonBody";
+import { normalizeClient } from "../../domain/client";
 import { createHarness } from "./helpers";
 
 async function expectInvalidRequests(
@@ -21,7 +22,7 @@ async function expectInvalidRequests(
 
 describe("client write contract", () => {
   it("allows either contact and returns normalized personal and professional fields", async () => {
-    const { request, authorization, json } = createHarness();
+    const { clients, request, authorization, json } = createHarness();
     const admin = { Cookie: authorization() };
 
     const individual = await request("/clients", {
@@ -38,7 +39,8 @@ describe("client write contract", () => {
     expect(individual.status).toBe(201);
     expect(individualBody.phonenumber).toBe("06 00 00 00 00");
     expect(individualBody.identityCardNumber).toBe("ID-123");
-    expect(individualBody).toHaveProperty("modifiedByUserId", 1);
+    expect(individualBody).not.toHaveProperty("modifiedByUserId");
+    expect(clients.values[0]?.modifiedByUserId).toBe(1);
 
     const professional = await request("/clients", {
       method: "POST",
@@ -92,7 +94,11 @@ describe("client write contract", () => {
   it("applies the same contact validation to updates", async () => {
     const { clients, request, authorization } = createHarness();
     await clients.create(
-      { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+      normalizeClient({
+        firstname: "Ada",
+        lastname: "Lovelace",
+        email: "ada@example.com",
+      }),
       1,
     );
     const invalidInputs = [
@@ -123,7 +129,11 @@ describe("client write contract", () => {
   it("validates names and phone numbers on both create and update", async () => {
     const { clients, request, authorization } = createHarness();
     await clients.create(
-      { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+      normalizeClient({
+        firstname: "Ada",
+        lastname: "Lovelace",
+        email: "ada@example.com",
+      }),
       1,
     );
     const cookie = authorization();
@@ -167,7 +177,11 @@ describe("client write contract", () => {
   it("allows only Admin users to update clients and preserves creation time", async () => {
     const { clients, request, authorization, json } = createHarness();
     await clients.create(
-      { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+      normalizeClient({
+        firstname: "Ada",
+        lastname: "Lovelace",
+        email: "ada@example.com",
+      }),
       1,
     );
     const body = {

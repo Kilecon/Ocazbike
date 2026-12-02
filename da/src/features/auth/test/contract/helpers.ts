@@ -7,9 +7,9 @@ import {
   InMemoryUserRepository,
 } from "../../../../tests-helpers/inMemoryAuthRepositories";
 import { createTestRequest } from "../../../../tests-helpers/testRequest";
-import { loadAuthConfig } from "../../config";
-import type { PasswordHasher } from "../../password";
-import type { User, UserRole } from "../../types";
+import type { PasswordHasher } from "../../application/ports";
+import type { User, UserRole } from "../../domain/model";
+import { loadAuthConfig } from "../../infrastructure/config";
 
 const config = loadAuthConfig({
   JWT_SECRET: "c".repeat(32),

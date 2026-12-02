@@ -2,7 +2,7 @@ import { expect, it } from "bun:test";
 import {
   BillingOperationInputError,
   BillingWorkflowConflictError,
-} from "../../IBillingDocumentRepository";
+} from "../../domain/errors";
 
 it.each([BillingOperationInputError, BillingWorkflowConflictError])(
   "preserves the identity and message of %p",

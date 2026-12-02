@@ -1,14 +1,17 @@
 import { createApp } from "../../../../appFactory";
 import { signTestAccessToken } from "../../../../tests-helpers/authCookies";
-import { loadAuthConfig } from "../../../auth/config";
 import type {
-  IRefreshSessionRepository,
-  IUserRepository,
-} from "../../../auth/IAuthRepositories";
-import type { PasswordHasher } from "../../../auth/password";
-import type { User } from "../../../auth/types";
-import type { IStoreInformationRepository } from "../../IStoreInformationRepository";
-import { EMPTY_STORE_INFORMATION, type StoreInformation } from "../../model";
+  PasswordHasher,
+  RefreshSessionRepository,
+  UserRepository,
+} from "../../../auth/application/ports";
+import type { User } from "../../../auth/domain/model";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
+import type { StoreInformationRepository } from "../../application/ports";
+import {
+  EMPTY_STORE_INFORMATION,
+  type StoreInformation,
+} from "../../domain/storeInformation";
 
 const config = loadAuthConfig({
   JWT_SECRET: "store-information-contract-secret-123456",
@@ -31,7 +34,7 @@ const admin: User = {
 
 const subadmin: User = { ...admin, id: 2, role: "Subadmin" };
 
-class ContractUsers implements IUserRepository {
+class ContractUsers implements UserRepository {
   async findByEmail() {
     return null;
   }
@@ -77,7 +80,7 @@ class ContractUsers implements IUserRepository {
   }
 }
 
-class ContractSessions implements IRefreshSessionRepository {
+class ContractSessions implements RefreshSessionRepository {
   async create(): Promise<void> {
     throw new Error("Contract test does not create sessions");
   }
@@ -98,12 +101,16 @@ class ContractSessions implements IRefreshSessionRepository {
     throw new Error("Contract test does not delete sessions");
   }
 
+  async deleteAllForUser(): Promise<void> {
+    throw new Error("Contract test does not delete sessions");
+  }
+
   async limitActiveSessions(): Promise<void> {
     throw new Error("Contract test does not limit sessions");
   }
 }
 
-class ContractStoreInformation implements IStoreInformationRepository {
+class ContractStoreInformation implements StoreInformationRepository {
   value = { ...EMPTY_STORE_INFORMATION };
 
   async get() {
@@ -113,6 +120,10 @@ class ContractStoreInformation implements IStoreInformationRepository {
   async update(information: StoreInformation) {
     this.value = information;
     return { ...information };
+  }
+
+  async initialize(): Promise<void> {
+    throw new Error("Contract test does not seed store information");
   }
 }
 

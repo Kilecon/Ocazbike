@@ -1,16 +1,17 @@
 import { mock } from "bun:test";
-import type { AuthConfig } from "../../config";
+import { AuthService } from "../../application/AuthService";
+import type { LoginRateLimiter } from "../../application/loginRateLimiter";
 import type {
-  IRefreshSessionRepository,
-  IUserRepository,
+  PasswordHasher,
   RefreshSession,
+  RefreshSessionRepository,
+  UserRepository,
   UserStatus,
-} from "../../IAuthRepositories";
-import { JwtService } from "../../jwt";
-import type { LoginRateLimiter } from "../../loginRateLimiter";
-import type { PasswordHasher } from "../../password";
-import { AuthService } from "../../service";
-import type { User } from "../../types";
+} from "../../application/ports";
+import { TeamService } from "../../application/TeamService";
+import type { User } from "../../domain/model";
+import type { AuthConfig } from "../../infrastructure/config";
+import { JwtService } from "../../infrastructure/JwtService";
 
 export function makeUser(overrides: Partial<User> = {}): User {
   return {
@@ -64,7 +65,9 @@ export function createAuthFixture(
         [...userRecords.values()].find((user) => user.email === email) ?? null,
       ),
     ),
-    findById: mock((id: number) => Promise.resolve(userRecords.get(id) ?? null)),
+    findById: mock((id: number) =>
+      Promise.resolve(userRecords.get(id) ?? null),
+    ),
     create: mock((input: Omit<User, "id">) => {
       const user: User = {
         id: Math.max(0, ...userRecords.keys()) + 1,
@@ -74,11 +77,16 @@ export function createAuthFixture(
       return Promise.resolve(user);
     }),
     updatePassword: mock(
-      (id: number, passwordHash: string, timestamp = Date.now()) => {
+      (
+        id: number,
+        passwordHash: string,
+        timestamp = Date.now(),
+        mustChangePassword = false,
+      ) => {
         const user = userRecords.get(id);
         if (user) {
           user.passwordHash = passwordHash;
-          user.mustChangePassword = false;
+          user.mustChangePassword = mustChangePassword;
           user.updatedAtEpochMs = timestamp;
         }
         return Promise.resolve();
@@ -122,7 +130,7 @@ export function createAuthFixture(
       return Promise.resolve();
     }),
     recordLogout: mock(() => Promise.resolve()),
-  } satisfies IUserRepository;
+  } satisfies UserRepository;
 
   const sessions = {
     create: mock((session: RefreshSession) => {
@@ -147,8 +155,14 @@ export function createAuthFixture(
       sessionRecords.delete(id);
       return Promise.resolve();
     }),
+    deleteAllForUser: mock((userId: number) => {
+      for (const [id, session] of sessionRecords) {
+        if (session.userId === userId) sessionRecords.delete(id);
+      }
+      return Promise.resolve();
+    }),
     limitActiveSessions: mock(() => Promise.resolve()),
-  } satisfies IRefreshSessionRepository;
+  } satisfies RefreshSessionRepository;
 
   const passwords = {
     hash: mock((password: string) => Promise.resolve(`hash:${password}`)),
@@ -166,8 +180,11 @@ export function createAuthFixture(
     options.limiter,
   );
 
+  const team = new TeamService(users, sessions, passwords);
+
   return {
     service,
+    team,
     users,
     sessions,
     passwords,

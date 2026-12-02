@@ -1,13 +1,25 @@
 import { describe, expect, it } from "bun:test";
 import { sortFrenchStrings } from "../../../../shared/sort";
 import {
-  BILLING_DOCUMENT_TYPES,
-  type BillingOperationRecord,
   emptyOperationCounts,
+  type OperationRecord,
   toOperationListItem,
-} from "../../IBillingDocumentRepository";
+} from "../../application/views";
+import type { DocumentContent } from "../../domain/documents";
+import { OPERATION_TYPES } from "../../domain/vocabulary";
 
-function operation(): BillingOperationRecord {
+const IMMUTABLE_QUOTE: DocumentContent = {
+  documentNumber: "DEV202600001",
+  documentKind: "quote",
+  lines: [{ total: "10" }],
+};
+const INVOICE: DocumentContent = {
+  documentNumber: "FAC202600001",
+  documentKind: "invoice",
+  lines: [{ total: "10" }],
+};
+
+function operation(): OperationRecord {
   return {
     id: 1,
     clientId: 2,
@@ -34,7 +46,7 @@ function operation(): BillingOperationRecord {
     lines: [
       {
         id: 1,
-        billingDocumentId: 1,
+        operationId: 1,
         description: "Service",
         quantity: "1",
         unitPrice: "10",
@@ -49,7 +61,7 @@ function operation(): BillingOperationRecord {
         status: "accepted",
         createdAt: 1100,
         updatedAt: 1200,
-        payload: { lines: ["immutable"] },
+        payload: IMMUTABLE_QUOTE,
       },
     ],
   };
@@ -73,7 +85,7 @@ describe("billing list projection", () => {
     expect(detail).toEqual(original);
   });
 
-  it.each(BILLING_DOCUMENT_TYPES)(
+  it.each(OPERATION_TYPES)(
     "prefers saved service dates for %s while preserving closure",
     (type) => {
       const detail = operation();
@@ -87,7 +99,7 @@ describe("billing list projection", () => {
         updatedAt: 5000,
         paidAt: 5000,
         paymentMethod: "cash",
-        payload: {},
+        payload: INVOICE,
       });
       expect(toOperationListItem(detail)).toMatchObject({
         serviceStartAt: 2000,
@@ -110,7 +122,7 @@ describe("billing list projection", () => {
       status: "unpaid",
       createdAt: 2000,
       updatedAt: 2000,
-      payload: {},
+      payload: INVOICE,
     });
     expect(toOperationListItem(detail).closedAt).toBeNull();
     detail.snapshots[1].status = "paid";
@@ -130,7 +142,7 @@ describe("billing list projection", () => {
       serviceEndAt: 4000,
       closedAt: 4000,
     });
-    expect(detail.snapshots[0].payload).toEqual({ lines: ["immutable"] });
+    expect(detail.snapshots[0].payload).toEqual(IMMUTABLE_QUOTE);
   });
 
   it("preserves explicitly saved epoch dates", () => {
@@ -149,9 +161,9 @@ describe("billing counters", () => {
     const first = emptyOperationCounts();
     const second = emptyOperationCounts();
     expect(sortFrenchStrings(Object.keys(first))).toEqual(
-      sortFrenchStrings(BILLING_DOCUMENT_TYPES),
+      sortFrenchStrings(OPERATION_TYPES),
     );
-    for (const type of BILLING_DOCUMENT_TYPES)
+    for (const type of OPERATION_TYPES)
       expect(first[type]).toEqual({
         pending: 0,
         in_progress: 0,

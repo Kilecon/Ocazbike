@@ -16,7 +16,7 @@ import {
   UserAlreadyActivatedError,
   UserAlreadyDeactivatedError,
   UserNotFoundError,
-} from "../../errors";
+} from "../../domain/errors";
 
 describe("auth errors", () => {
   it("exposes stable names, HTTP status codes, and public error codes", () => {

@@ -1,28 +1,36 @@
 import { createApp } from "./appFactory";
-import { ensureBootstrapAdmin } from "./features/auth/bootstrapAdmin";
-import { loadAuthConfig } from "./features/auth/config";
+import { ensureBootstrapAdmin } from "./features/auth/application/bootstrapAdmin";
+import { BcryptPasswordHasher } from "./features/auth/infrastructure/BcryptPasswordHasher";
+import { loadAuthConfig } from "./features/auth/infrastructure/config";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "./features/auth/infrastructure/DrizzleAuthRepositories";
-import { BcryptPasswordHasher } from "./features/auth/password";
-import { DrizzleBillingEmailLog } from "./features/billing/email/DrizzleBillingEmailLog";
-import { DrizzleBillingDocumentRepository } from "./features/billing/infrastructure/DrizzleBillingDocumentRepository";
+import { DrizzleDocumentEmailLog } from "./features/billing/infrastructure/DrizzleDocumentEmailLog";
+import { DrizzleOperationRepository } from "./features/billing/infrastructure/DrizzleOperationRepository";
 import { DrizzleClientRepository } from "./features/clients/infrastructure/DrizzleClientRepository";
 import { DrizzleStoreInformationRepository } from "./features/store-information/infrastructure/DrizzleStoreInformationRepository";
 import { DiscordSupportNotifier } from "./features/support/infrastructure/DiscordSupportNotifier";
 import { DrizzleSupportRequestRepository } from "./features/support/infrastructure/DrizzleSupportRequestRepository";
 import { prepareDatabase } from "./prepareDatabase";
-import { loadRuntimeEnvironment } from "./shared/config/secrets";
+import type { Environment } from "./shared/config/secrets";
 import { DataProtector } from "./shared/crypto/DataProtector";
+import { TrustedProxies } from "./shared/http/clientAddress";
+import { RequestRateLimiter } from "./shared/http/RequestRateLimiter";
 import { createMailer } from "./shared/mail/SmtpMailer";
 import { logger } from "./shared/observability/logger";
+import { startTelemetry } from "./shared/observability/telemetry";
 import { GotenbergPdfRenderer } from "./shared/pdf/GotenbergPdfRenderer";
 
 const PURGE_INTERVAL_MS = 60 * 60 * 1000;
+const DEFAULT_CORS_ORIGIN = "http://localhost:3111";
 
-export async function createServerApp() {
-  const env = loadRuntimeEnvironment();
+function optionalNumber(value: string | undefined): number | undefined {
+  return value?.trim() ? Number(value) : undefined;
+}
+
+/** The application configured by `env`, as resolved by the entry point. */
+export async function createServerApp(env: Environment) {
   const config = loadAuthConfig(env);
   const dataProtector = DataProtector.fromEnvironment(env.ENCRYPTION_KEY);
   const { db, sqlite } = await prepareDatabase(env);
@@ -39,23 +47,45 @@ export async function createServerApp() {
   purgeTimer.unref();
 
   const clients = new DrizzleClientRepository(db, dataProtector);
-  const app = createApp(config, {
-    users,
-    sessions,
-    passwords,
-    billingDocuments: new DrizzleBillingDocumentRepository(
-      db,
-      dataProtector,
+  const storeInformation = new DrizzleStoreInformationRepository(
+    db,
+    dataProtector,
+  );
+  const app = createApp(
+    config,
+    {
+      users,
+      sessions,
+      passwords,
+      billing: {
+        operations: new DrizzleOperationRepository(db, dataProtector, clients),
+        emailLog: new DrizzleDocumentEmailLog(db),
+        mailer: createMailer(env),
+        pdfRenderer: new GotenbergPdfRenderer(env.GOTENBERG_URL),
+        issuer: storeInformation,
+      },
       clients,
-    ),
-    billingEmails: new DrizzleBillingEmailLog(db),
-    mailer: createMailer(env),
-    pdfRenderer: new GotenbergPdfRenderer(env.GOTENBERG_URL),
-    clients,
-    supportRequests: new DrizzleSupportRequestRepository(db, dataProtector),
-    supportNotifier: new DiscordSupportNotifier(env.DISCORD_WEBHOOK_URL ?? ""),
-    storeInformation: new DrizzleStoreInformationRepository(db, dataProtector),
-  });
+      support: {
+        requests: new DrizzleSupportRequestRepository(db, dataProtector),
+        notifier: new DiscordSupportNotifier(env.DISCORD_WEBHOOK_URL),
+      },
+      storeInformation,
+    },
+    {
+      telemetry: startTelemetry(env),
+      clientAddress: new TrustedProxies(env.TRUSTED_PROXIES).resolver(),
+      requestRateLimiter: new RequestRateLimiter({
+        maxRequests: optionalNumber(env.REQUEST_RATE_LIMIT_MAX_REQUESTS),
+        windowMs: optionalNumber(env.REQUEST_RATE_LIMIT_WINDOW_MS),
+      }),
+      corsOrigins: (env.CORS_ORIGIN ?? DEFAULT_CORS_ORIGIN)
+        .split(",")
+        .map((origin) => origin.trim())
+        .filter(Boolean),
+      maxBodyBytes: optionalNumber(env.MAX_BODY_BYTES),
+      apiDocumentation: env.NODE_ENV === "development",
+    },
+  );
 
   return {
     app,

@@ -14,15 +14,16 @@ import {
 import type { DataProtector } from "../../../shared/crypto/DataProtector";
 import type { AppDatabase } from "../../../shared/database/db";
 import { refreshSessions, users } from "../../../shared/database/schema/auth";
+import { storedValue } from "../../../shared/database/storedValues";
 import {
-  type IRefreshSessionRepository,
-  type IUserRepository,
   REVOKED_SESSION_RETENTION_MS,
   type RefreshSession,
+  type RefreshSessionRepository,
   type UserCounts,
+  type UserRepository,
   type UserStatus,
-} from "../IAuthRepositories";
-import type { User, UserRole } from "../types";
+} from "../application/ports";
+import { USER_ROLES, type User, type UserRole } from "../domain/model";
 
 const userStorageColumns = {
   id: users.id,
@@ -55,7 +56,7 @@ type UserStorageRow = Pick<
   | "updatedAtEpochMs"
 >;
 
-export class DrizzleUserRepository implements IUserRepository {
+export class DrizzleUserRepository implements UserRepository {
   constructor(
     private readonly db: AppDatabase,
     private readonly protector: DataProtector,
@@ -116,13 +117,14 @@ export class DrizzleUserRepository implements IUserRepository {
     id: number,
     passwordHash: string,
     timestamp?: number,
+    mustChangePassword = false,
   ): Promise<void> {
     const timestampMs = timestamp ?? Date.now();
     await this.db
       .update(users)
       .set({
         passwordHash,
-        mustChangePassword: false,
+        mustChangePassword,
         updatedAtEpochMs: timestampMs,
       })
       .where(eq(users.id, id));
@@ -155,7 +157,7 @@ export class DrizzleUserRepository implements IUserRepository {
     status?: UserStatus,
   ): Promise<Omit<User, "passwordHash">[]> {
     const query = this.db.select(userStorageColumns).from(users);
-    let active: boolean | undefined = undefined;
+    let active: boolean | undefined;
     if (status === "active") {
       active = true;
     } else if (status === "inactive") {
@@ -225,7 +227,7 @@ export class DrizzleUserRepository implements IUserRepository {
 }
 
 export class DrizzleRefreshSessionRepository
-  implements IRefreshSessionRepository
+  implements RefreshSessionRepository
 {
   constructor(private readonly db: AppDatabase) {}
 
@@ -329,6 +331,12 @@ export class DrizzleRefreshSessionRepository
       .set({ revokedAt: new Date() })
       .where(eq(refreshSessions.userId, userId));
   }
+
+  async deleteAllForUser(userId: number): Promise<void> {
+    await this.db
+      .delete(refreshSessions)
+      .where(eq(refreshSessions.userId, userId));
+  }
 }
 
 function mapUser(
@@ -343,7 +351,7 @@ function mapUser(
     firstname,
     lastname,
     passwordHash: row.passwordHash,
-    role: row.role as UserRole,
+    role: storedValue(USER_ROLES, row.role, "user role"),
     isActive: row.isActive,
     mustChangePassword: row.mustChangePassword,
     lastLoginAtEpochMs: row.lastLoginAtEpochMs,

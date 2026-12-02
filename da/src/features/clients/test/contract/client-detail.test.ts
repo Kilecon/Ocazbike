@@ -1,4 +1,5 @@
 import { describe, expect, it } from "bun:test";
+import { normalizeClient } from "../../domain/client";
 import { createHarness } from "./helpers";
 
 const validClient = {
@@ -11,12 +12,12 @@ describe("client detail contract", () => {
   it("exposes the detail fields but omits the modifier id and billing documents", async () => {
     const { clients, request, authorization } = createHarness();
     await clients.create(
-      {
+      normalizeClient({
         ...validClient,
         addressComplement: "Bâtiment A",
         identityCardNumber: "ID-123",
         privatenote: "Private",
-      },
+      }),
       1,
     );
 
@@ -51,5 +52,9 @@ describe("client detail contract", () => {
     });
     expect(malformed.status).toBe(400);
     expect(missing.status).toBe(404);
+    expect(await missing.json()).toEqual({
+      code: "CLIENT_NOT_FOUND",
+      message: "Client not found",
+    });
   });
 });

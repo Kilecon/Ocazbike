@@ -1,8 +1,8 @@
 import { Database } from "bun:sqlite";
 import { describe, expect, it } from "bun:test";
 import { createApp } from "../../appFactory";
-import { loadAuthConfig } from "../../features/auth/config";
-import { BcryptPasswordHasher } from "../../features/auth/password";
+import { BcryptPasswordHasher } from "../../features/auth/infrastructure/BcryptPasswordHasher";
+import { loadAuthConfig } from "../../features/auth/infrastructure/config";
 import { DataProtector } from "../crypto/DataProtector";
 import { assertWellFormed, decodeUtf8Strict, parseJsonStrict } from "./utf8";
 
@@ -103,6 +103,26 @@ describe("HTTP request validation", () => {
   it("rejects oversized bodies without reading them entirely", async () => {
     const response = await post(
       `{"email":"a@b.fr","password":"${"x".repeat(1_100_000)}"}`,
+    );
+    expect(response.status).toBe(413);
+  });
+
+  it("applies the configured body size limit", async () => {
+    const limited = createApp(
+      config,
+      {
+        users: {} as never,
+        sessions: {} as never,
+        passwords: new BcryptPasswordHasher(config.bcryptRounds),
+      },
+      { maxBodyBytes: 16 },
+    );
+    const response = await limited.handle(
+      new Request("http://localhost/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json", "X-App-Id": "utf8-spa" },
+        body: '{"email":"a@b.fr","password":"x"}',
+      }),
     );
     expect(response.status).toBe(413);
   });

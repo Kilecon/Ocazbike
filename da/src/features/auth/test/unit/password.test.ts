@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { BcryptPasswordHasher } from "../../password";
+import { BcryptPasswordHasher } from "../../infrastructure/BcryptPasswordHasher";
 
 describe("BcryptPasswordHasher", () => {
   it("hashes passwords and compares matching and non-matching input", async () => {

@@ -129,6 +129,40 @@ describe("support HTTP integration with SQLite", () => {
     expect(fixture.notifications).toHaveLength(notificationCount);
   });
 
+  it("closes and reopens requests through HTTP", async () => {
+    const headers = {
+      Cookie: ["access_token", accessTokenFrom(await fixture.login())].join(
+        "=",
+      ),
+      "Content-Type": "application/json",
+    };
+    const created = await fixture.supportRequests.create({
+      type: "SR",
+      title: "Handled request",
+      description: "To be closed once handled.",
+      createdByUserId: fixture.admin.id,
+    });
+    const setStatus = (id: number, status: string) =>
+      fixture.request(`/support/${id}/status`, {
+        method: "PATCH",
+        headers,
+        body: JSON.stringify({ status }),
+      });
+
+    const closed = await setStatus(created.id, "closed");
+    expect(closed.status).toBe(200);
+    const body = await closed.json();
+    expect(body).toMatchObject({ id: created.id, status: "closed" });
+    expect(body).not.toHaveProperty("createdByUserId");
+    expect((await setStatus(created.id, "pending")).status).toBe(200);
+    expect((await setStatus(created.id, "created")).status).toBe(400);
+    const missing = await setStatus(9999, "closed");
+    expect(missing.status).toBe(404);
+    expect(await missing.json()).toMatchObject({
+      code: "SUPPORT_REQUEST_NOT_FOUND",
+    });
+  });
+
   it("paginates and filters persisted requests while excluding creator IDs", async () => {
     const createdRequest = await fixture.supportRequests.create({
       type: "SR",

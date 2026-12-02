@@ -1,7 +1,7 @@
 {
   "version": "6",
   "dialect": "sqlite",
-  "id": "c3a3b4c5-d2c7-439c-9957-084d41e3d0e3",
+  "id": "4783af4f-be14-4521-8b0f-3560762ccd5a",
   "prevId": "00000000-0000-0000-0000-000000000000",
   "tables": {
     "refresh_sessions": {
@@ -154,7 +154,7 @@
           "name": "email_lookup_hash",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "firstname": {
@@ -178,8 +178,7 @@
           "type": "text",
           "primaryKey": false,
           "notNull": true,
-          "autoincrement": false,
-          "default": "''"
+          "autoincrement": false
         },
         "password_hash": {
           "name": "password_hash",
@@ -290,563 +289,6 @@
       "uniqueConstraints": {},
       "checkConstraints": {}
     },
-    "billing_document_snapshots": {
-      "name": "billing_document_snapshots",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "billing_document_id": {
-          "name": "billing_document_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "kind": {
-          "name": "kind",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "encrypted_payload": {
-          "name": "encrypted_payload",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "encryption_salt": {
-          "name": "encryption_salt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "created_at_ms": {
-          "name": "created_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast((julianday('now') - 2440587.5)*86400000 as integer))"
-        },
-        "updated_at_ms": {
-          "name": "updated_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "(cast((julianday('now') - 2440587.5)*86400000 as integer))"
-        }
-      },
-      "indexes": {
-        "billing_document_snapshots_document_kind_unique": {
-          "name": "billing_document_snapshots_document_kind_unique",
-          "columns": [
-            "billing_document_id",
-            "kind"
-          ],
-          "isUnique": true
-        },
-        "billing_document_snapshots_status_idx": {
-          "name": "billing_document_snapshots_status_idx",
-          "columns": [
-            "status"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "billing_document_snapshots_billing_document_id_billing_documents_id_fk": {
-          "name": "billing_document_snapshots_billing_document_id_billing_documents_id_fk",
-          "tableFrom": "billing_document_snapshots",
-          "tableTo": "billing_documents",
-          "columnsFrom": [
-            "billing_document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "billing_documents": {
-      "name": "billing_documents",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "client_id": {
-          "name": "client_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "type": {
-          "name": "type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "date": {
-          "name": "date",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false,
-          "generated": {
-            "as": "(strftime('%Y-%m-%dT%H:%M:%SZ', date_ms / 1000, 'unixepoch'))",
-            "type": "virtual"
-          }
-        },
-        "date_ms": {
-          "name": "date_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "service_start_at_ms": {
-          "name": "service_start_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "service_end_at_ms": {
-          "name": "service_end_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "comment": {
-          "name": "comment",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "payment_method": {
-          "name": "payment_method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paid_at_ms": {
-          "name": "paid_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "billing_documents_date_ms_idx": {
-          "name": "billing_documents_date_ms_idx",
-          "columns": [
-            "date_ms"
-          ],
-          "isUnique": false
-        },
-        "billing_documents_client_type_date_ms_idx": {
-          "name": "billing_documents_client_type_date_ms_idx",
-          "columns": [
-            "client_id",
-            "type",
-            "date_ms",
-            "id"
-          ],
-          "isUnique": false
-        },
-        "billing_documents_status_type_idx": {
-          "name": "billing_documents_status_type_idx",
-          "columns": [
-            "status",
-            "type"
-          ],
-          "isUnique": false
-        },
-        "billing_documents_type_date_ms_idx": {
-          "name": "billing_documents_type_date_ms_idx",
-          "columns": [
-            "type",
-            "date_ms",
-            "id"
-          ],
-          "isUnique": false
-        },
-        "billing_documents_status_date_ms_idx": {
-          "name": "billing_documents_status_date_ms_idx",
-          "columns": [
-            "status",
-            "date_ms",
-            "id"
-          ],
-          "isUnique": false
-        },
-        "billing_documents_type_status_date_ms_idx": {
-          "name": "billing_documents_type_status_date_ms_idx",
-          "columns": [
-            "type",
-            "status",
-            "date_ms",
-            "id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "billing_documents_client_id_clients_id_fk": {
-          "name": "billing_documents_client_id_clients_id_fk",
-          "tableFrom": "billing_documents",
-          "tableTo": "clients",
-          "columnsFrom": [
-            "client_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "no action",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "billing_invoices": {
-      "name": "billing_invoices",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "billing_document_id": {
-          "name": "billing_document_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "encrypted_payload": {
-          "name": "encrypted_payload",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "encryption_salt": {
-          "name": "encryption_salt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "payment_method": {
-          "name": "payment_method",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "paid_at_ms": {
-          "name": "paid_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": false,
-          "autoincrement": false
-        },
-        "issued_at_ms": {
-          "name": "issued_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "billing_invoices_document_unique": {
-          "name": "billing_invoices_document_unique",
-          "columns": [
-            "billing_document_id"
-          ],
-          "isUnique": true
-        },
-        "billing_invoices_status_issued_idx": {
-          "name": "billing_invoices_status_issued_idx",
-          "columns": [
-            "status",
-            "issued_at_ms"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "billing_invoices_billing_document_id_billing_documents_id_fk": {
-          "name": "billing_invoices_billing_document_id_billing_documents_id_fk",
-          "tableFrom": "billing_invoices",
-          "tableTo": "billing_documents",
-          "columnsFrom": [
-            "billing_document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "billing_invoices_status_check": {
-          "name": "billing_invoices_status_check",
-          "value": "\"billing_invoices\".\"status\" IN ('paid', 'unpaid')"
-        },
-        "billing_invoices_payment_method_check": {
-          "name": "billing_invoices_payment_method_check",
-          "value": "\"billing_invoices\".\"payment_method\" IS NULL OR \"billing_invoices\".\"payment_method\" IN ('card', 'cheque', 'bank_transfer', 'cash', 'free')"
-        },
-        "billing_invoices_payment_check": {
-          "name": "billing_invoices_payment_check",
-          "value": "(\"billing_invoices\".\"status\" = 'unpaid' AND \"billing_invoices\".\"payment_method\" IS NULL AND \"billing_invoices\".\"paid_at_ms\" IS NULL) OR (\"billing_invoices\".\"status\" = 'paid' AND \"billing_invoices\".\"payment_method\" IS NOT NULL AND \"billing_invoices\".\"paid_at_ms\" IS NOT NULL AND \"billing_invoices\".\"paid_at_ms\" >= \"billing_invoices\".\"issued_at_ms\")"
-        },
-        "billing_invoices_issued_check": {
-          "name": "billing_invoices_issued_check",
-          "value": "\"billing_invoices\".\"issued_at_ms\" >= 0"
-        }
-      }
-    },
-    "billing_lines": {
-      "name": "billing_lines",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "billing_document_id": {
-          "name": "billing_document_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "description": {
-          "name": "description",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "quantity": {
-          "name": "quantity",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "unit_price": {
-          "name": "unit_price",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "vat_rate": {
-          "name": "vat_rate",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "discount": {
-          "name": "discount",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false,
-          "default": "'0'"
-        },
-        "total": {
-          "name": "total",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "billing_lines_billing_document_id_idx": {
-          "name": "billing_lines_billing_document_id_idx",
-          "columns": [
-            "billing_document_id"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "billing_lines_billing_document_id_billing_documents_id_fk": {
-          "name": "billing_lines_billing_document_id_billing_documents_id_fk",
-          "tableFrom": "billing_lines",
-          "tableTo": "billing_documents",
-          "columnsFrom": [
-            "billing_document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {}
-    },
-    "billing_quotes": {
-      "name": "billing_quotes",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "integer",
-          "primaryKey": true,
-          "notNull": true,
-          "autoincrement": true
-        },
-        "billing_document_id": {
-          "name": "billing_document_id",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "encrypted_payload": {
-          "name": "encrypted_payload",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "encryption_salt": {
-          "name": "encryption_salt",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "issued_at_ms": {
-          "name": "issued_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        },
-        "status_changed_at_ms": {
-          "name": "status_changed_at_ms",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true,
-          "autoincrement": false
-        }
-      },
-      "indexes": {
-        "billing_quotes_document_unique": {
-          "name": "billing_quotes_document_unique",
-          "columns": [
-            "billing_document_id"
-          ],
-          "isUnique": true
-        },
-        "billing_quotes_status_issued_idx": {
-          "name": "billing_quotes_status_issued_idx",
-          "columns": [
-            "status",
-            "issued_at_ms"
-          ],
-          "isUnique": false
-        }
-      },
-      "foreignKeys": {
-        "billing_quotes_billing_document_id_billing_documents_id_fk": {
-          "name": "billing_quotes_billing_document_id_billing_documents_id_fk",
-          "tableFrom": "billing_quotes",
-          "tableTo": "billing_documents",
-          "columnsFrom": [
-            "billing_document_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "checkConstraints": {
-        "billing_quotes_status_check": {
-          "name": "billing_quotes_status_check",
-          "value": "\"billing_quotes\".\"status\" IN ('accepted', 'pending', 'rejected')"
-        },
-        "billing_quotes_dates_check": {
-          "name": "billing_quotes_dates_check",
-          "value": "\"billing_quotes\".\"issued_at_ms\" >= 0 AND \"billing_quotes\".\"status_changed_at_ms\" >= \"billing_quotes\".\"issued_at_ms\""
-        }
-      }
-    },
     "client_search_trigrams": {
       "name": "client_search_trigrams",
       "columns": {
@@ -932,8 +374,8 @@
           "notNull": true,
           "autoincrement": false
         },
-        "phonenumber": {
-          "name": "phonenumber",
+        "phone_number": {
+          "name": "phone_number",
           "type": "text",
           "primaryKey": false,
           "notNull": true,
@@ -960,8 +402,8 @@
           "notNull": false,
           "autoincrement": false
         },
-        "privatenote": {
-          "name": "privatenote",
+        "private_note": {
+          "name": "private_note",
           "type": "text",
           "primaryKey": false,
           "notNull": false,
@@ -993,7 +435,7 @@
           "name": "encryption_salt",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "modified_by_user_id": {
@@ -1054,6 +496,625 @@
       "compositePrimaryKeys": {},
       "uniqueConstraints": {},
       "checkConstraints": {}
+    },
+    "document_emails": {
+      "name": "document_emails",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sent_on_day": {
+          "name": "sent_on_day",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "sent_at_ms": {
+          "name": "sent_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "document_emails_daily_unique": {
+          "name": "document_emails_daily_unique",
+          "columns": [
+            "operation_id",
+            "kind",
+            "sent_on_day"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {
+        "document_emails_operation_id_operations_id_fk": {
+          "name": "document_emails_operation_id_operations_id_fk",
+          "tableFrom": "document_emails",
+          "tableTo": "operations",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "document_emails_kind_check": {
+          "name": "document_emails_kind_check",
+          "value": "\"document_emails\".\"kind\" IN ('quote', 'invoice')"
+        },
+        "document_emails_sent_check": {
+          "name": "document_emails_sent_check",
+          "value": "\"document_emails\".\"sent_at_ms\" >= 0"
+        },
+        "document_emails_status_check": {
+          "name": "document_emails_status_check",
+          "value": "\"document_emails\".\"status\" IN ('sending', 'sent')"
+        }
+      }
+    },
+    "document_sequences": {
+      "name": "document_sequences",
+      "columns": {
+        "kind": {
+          "name": "kind",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "year": {
+          "name": "year",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "last_number": {
+          "name": "last_number",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {
+        "document_sequences_kind_year_pk": {
+          "columns": [
+            "kind",
+            "year"
+          ],
+          "name": "document_sequences_kind_year_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "document_sequences_kind_check": {
+          "name": "document_sequences_kind_check",
+          "value": "\"document_sequences\".\"kind\" IN ('quote', 'invoice')"
+        },
+        "document_sequences_number_check": {
+          "name": "document_sequences_number_check",
+          "value": "\"document_sequences\".\"last_number\" > 0"
+        }
+      }
+    },
+    "invoices": {
+      "name": "invoices",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "encrypted_payload": {
+          "name": "encrypted_payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "encryption_salt": {
+          "name": "encryption_salt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "document_number": {
+          "name": "document_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "payment_method": {
+          "name": "payment_method",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "paid_at_ms": {
+          "name": "paid_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "issued_at_ms": {
+          "name": "issued_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "invoices_operation_unique": {
+          "name": "invoices_operation_unique",
+          "columns": [
+            "operation_id"
+          ],
+          "isUnique": true
+        },
+        "invoices_document_number_unique": {
+          "name": "invoices_document_number_unique",
+          "columns": [
+            "document_number"
+          ],
+          "isUnique": true
+        },
+        "invoices_status_issued_idx": {
+          "name": "invoices_status_issued_idx",
+          "columns": [
+            "status",
+            "issued_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "invoices_operation_id_operations_id_fk": {
+          "name": "invoices_operation_id_operations_id_fk",
+          "tableFrom": "invoices",
+          "tableTo": "operations",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "invoices_status_check": {
+          "name": "invoices_status_check",
+          "value": "\"invoices\".\"status\" IN ('paid', 'unpaid')"
+        },
+        "invoices_payment_method_check": {
+          "name": "invoices_payment_method_check",
+          "value": "\"invoices\".\"payment_method\" IS NULL OR \"invoices\".\"payment_method\" IN ('card', 'cheque', 'bank_transfer', 'cash', 'free')"
+        },
+        "invoices_payment_check": {
+          "name": "invoices_payment_check",
+          "value": "(\"invoices\".\"status\" = 'unpaid' AND \"invoices\".\"payment_method\" IS NULL AND \"invoices\".\"paid_at_ms\" IS NULL) OR (\"invoices\".\"status\" = 'paid' AND \"invoices\".\"payment_method\" IS NOT NULL AND \"invoices\".\"paid_at_ms\" IS NOT NULL AND \"invoices\".\"paid_at_ms\" >= \"invoices\".\"issued_at_ms\")"
+        },
+        "invoices_issued_check": {
+          "name": "invoices_issued_check",
+          "value": "\"invoices\".\"issued_at_ms\" >= 0"
+        }
+      }
+    },
+    "operation_lines": {
+      "name": "operation_lines",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "description": {
+          "name": "description",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "quantity": {
+          "name": "quantity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "unit_price": {
+          "name": "unit_price",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vat_rate": {
+          "name": "vat_rate",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "discount": {
+          "name": "discount",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'0'"
+        },
+        "total": {
+          "name": "total",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "operation_lines_operation_id_idx": {
+          "name": "operation_lines_operation_id_idx",
+          "columns": [
+            "operation_id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "operation_lines_operation_id_operations_id_fk": {
+          "name": "operation_lines_operation_id_operations_id_fk",
+          "tableFrom": "operation_lines",
+          "tableTo": "operations",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {}
+    },
+    "operations": {
+      "name": "operations",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "type": {
+          "name": "type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "date": {
+          "name": "date",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false,
+          "generated": {
+            "as": "(strftime('%Y-%m-%dT%H:%M:%SZ', date_ms / 1000, 'unixepoch'))",
+            "type": "virtual"
+          }
+        },
+        "date_ms": {
+          "name": "date_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "service_start_at_ms": {
+          "name": "service_start_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "service_end_at_ms": {
+          "name": "service_end_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "comment": {
+          "name": "comment",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "operations_date_ms_idx": {
+          "name": "operations_date_ms_idx",
+          "columns": [
+            "date_ms"
+          ],
+          "isUnique": false
+        },
+        "operations_client_type_date_ms_idx": {
+          "name": "operations_client_type_date_ms_idx",
+          "columns": [
+            "client_id",
+            "type",
+            "date_ms",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "operations_status_type_idx": {
+          "name": "operations_status_type_idx",
+          "columns": [
+            "status",
+            "type"
+          ],
+          "isUnique": false
+        },
+        "operations_type_date_ms_idx": {
+          "name": "operations_type_date_ms_idx",
+          "columns": [
+            "type",
+            "date_ms",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "operations_status_date_ms_idx": {
+          "name": "operations_status_date_ms_idx",
+          "columns": [
+            "status",
+            "date_ms",
+            "id"
+          ],
+          "isUnique": false
+        },
+        "operations_type_status_date_ms_idx": {
+          "name": "operations_type_status_date_ms_idx",
+          "columns": [
+            "type",
+            "status",
+            "date_ms",
+            "id"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "operations_client_id_clients_id_fk": {
+          "name": "operations_client_id_clients_id_fk",
+          "tableFrom": "operations",
+          "tableTo": "clients",
+          "columnsFrom": [
+            "client_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "no action",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "operations_type_check": {
+          "name": "operations_type_check",
+          "value": "\"operations\".\"type\" IN ('repair', 'purchase', 'sale', 'rental')"
+        },
+        "operations_status_check": {
+          "name": "operations_status_check",
+          "value": "\"operations\".\"status\" IN ('pending', 'in_progress', 'payment_pending', 'paid', 'cancelled')"
+        }
+      }
+    },
+    "quotes": {
+      "name": "quotes",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "integer",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": true
+        },
+        "operation_id": {
+          "name": "operation_id",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "encrypted_payload": {
+          "name": "encrypted_payload",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "encryption_salt": {
+          "name": "encryption_salt",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "document_number": {
+          "name": "document_number",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "issued_at_ms": {
+          "name": "issued_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "status_changed_at_ms": {
+          "name": "status_changed_at_ms",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {
+        "quotes_operation_unique": {
+          "name": "quotes_operation_unique",
+          "columns": [
+            "operation_id"
+          ],
+          "isUnique": true
+        },
+        "quotes_document_number_unique": {
+          "name": "quotes_document_number_unique",
+          "columns": [
+            "document_number"
+          ],
+          "isUnique": true
+        },
+        "quotes_status_issued_idx": {
+          "name": "quotes_status_issued_idx",
+          "columns": [
+            "status",
+            "issued_at_ms"
+          ],
+          "isUnique": false
+        }
+      },
+      "foreignKeys": {
+        "quotes_operation_id_operations_id_fk": {
+          "name": "quotes_operation_id_operations_id_fk",
+          "tableFrom": "quotes",
+          "tableTo": "operations",
+          "columnsFrom": [
+            "operation_id"
+          ],
+          "columnsTo": [
+            "id"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "quotes_status_check": {
+          "name": "quotes_status_check",
+          "value": "\"quotes\".\"status\" IN ('accepted', 'pending', 'rejected')"
+        },
+        "quotes_dates_check": {
+          "name": "quotes_dates_check",
+          "value": "\"quotes\".\"issued_at_ms\" >= 0 AND \"quotes\".\"status_changed_at_ms\" >= \"quotes\".\"issued_at_ms\""
+        }
+      }
     },
     "store_information": {
       "name": "store_information",
@@ -1159,7 +1220,7 @@
           "name": "encryption_salt",
           "type": "text",
           "primaryKey": false,
-          "notNull": false,
+          "notNull": true,
           "autoincrement": false
         },
         "status": {
@@ -1264,6 +1325,14 @@
         "support_requests_type_check": {
           "name": "support_requests_type_check",
           "value": "\"support_requests\".\"type\" IN ('SR', 'INC', 'BUG')"
+        },
+        "support_requests_status_check": {
+          "name": "support_requests_status_check",
+          "value": "\"support_requests\".\"status\" IN ('created', 'pending', 'closed')"
+        },
+        "support_requests_notification_status_check": {
+          "name": "support_requests_notification_status_check",
+          "value": "\"support_requests\".\"discord_notification_status\" IN ('pending', 'sending', 'sent', 'failed')"
         }
       }
     }

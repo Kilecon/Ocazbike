@@ -1,10 +1,10 @@
 import type {
-  IRefreshSessionRepository,
-  IUserRepository,
   RefreshSession,
+  RefreshSessionRepository,
+  UserRepository,
   UserStatus,
-} from "../features/auth/IAuthRepositories";
-import type { User, UserRole } from "../features/auth/types";
+} from "../features/auth/application/ports";
+import type { User, UserRole } from "../features/auth/domain/model";
 
 interface InMemoryUserRepositoryOptions {
   defaultActiveOnly?: boolean;
@@ -41,7 +41,7 @@ export function makeContractUser(
   };
 }
 
-export class InMemoryUserRepository implements IUserRepository {
+export class InMemoryUserRepository implements UserRepository {
   constructor(
     readonly values: User[],
     private readonly options: InMemoryUserRepositoryOptions = {},
@@ -62,12 +62,17 @@ export class InMemoryUserRepository implements IUserRepository {
     return created;
   }
 
-  async updatePassword(id: number, passwordHash: string) {
+  async updatePassword(
+    id: number,
+    passwordHash: string,
+    _timestamp?: number,
+    mustChangePassword = false,
+  ) {
     const user = await this.findById(id);
     if (!user) return;
     user.passwordHash = passwordHash;
-    if (this.options.clearMustChangePassword) {
-      user.mustChangePassword = false;
+    if (mustChangePassword || this.options.clearMustChangePassword) {
+      user.mustChangePassword = mustChangePassword;
     }
   }
 
@@ -118,7 +123,7 @@ export class InMemoryUserRepository implements IUserRepository {
 }
 
 export class InMemoryRefreshSessionRepository
-  implements IRefreshSessionRepository
+  implements RefreshSessionRepository
 {
   private readonly values = new Map<string, RefreshSession>();
 
@@ -143,6 +148,12 @@ export class InMemoryRefreshSessionRepository
 
   async delete(id: string) {
     this.values.delete(id);
+  }
+
+  async deleteAllForUser(userId: number) {
+    for (const [id, session] of this.values) {
+      if (session.userId === userId) this.values.delete(id);
+    }
   }
 
   limitActiveSessions() {

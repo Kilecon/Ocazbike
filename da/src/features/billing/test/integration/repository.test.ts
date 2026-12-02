@@ -1,21 +1,28 @@
 import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import { ok } from "node:assert/strict";
+import { normalizeClient } from "../../../clients/domain/client";
+import type { OpenOperationCommand } from "../../application/OperationWorkflow";
 import {
-  BILLING_DOCUMENT_TYPES,
   BillingOperationInputError,
   BillingWorkflowConflictError,
-  type CreateBillingOperationInput,
-} from "../../IBillingDocumentRepository";
+  ClientNotFoundError,
+  OperationNotFoundError,
+} from "../../domain/errors";
+import { OPERATION_TYPES } from "../../domain/vocabulary";
 import { createBillingIntegrationFixture } from "./helpers";
 
 let fixture: ReturnType<typeof createBillingIntegrationFixture>;
-let input: CreateBillingOperationInput;
+let input: OpenOperationCommand;
 
 beforeEach(async () => {
   fixture = createBillingIntegrationFixture("billing-repository");
   await fixture.reset();
   const client = await fixture.clients.create(
-    { firstname: "Ada", lastname: "Lovelace", email: "ada@example.test" },
+    normalizeClient({
+      firstname: "Ada",
+      lastname: "Lovelace",
+      email: "ada@example.test",
+    }),
     fixture.admin.id,
   );
   input = {
@@ -39,27 +46,29 @@ const documentCount = async () =>
   (await fixture.repository.listOperations({ page: 1, limit: 1 })).total;
 
 describe("billing repository SQLite", () => {
-  it("returns null for every missing operation without creating documents", async () => {
-    const repository = fixture.repository;
-    for (const result of [
-      await repository.getOperation(999),
-      await repository.acceptQuote(999),
-      await repository.rejectQuote(999),
-      await repository.completeOperation(999),
-      await repository.payOperation(999, "cash"),
-      await repository.createOperation({ ...input, clientId: 999 }),
+  it("refuses every missing operation or client without creating documents", async () => {
+    const { repository, workflow } = fixture;
+    expect(await repository.getOperation(999)).toBeNull();
+    for (const step of [
+      () => workflow.acceptQuote(999),
+      () => workflow.rejectQuote(999),
+      () => workflow.complete(999),
+      () => workflow.recordPayment(999, "cash"),
     ])
-      expect(result).toBeNull();
+      await expect(step()).rejects.toBeInstanceOf(OperationNotFoundError);
+    await expect(
+      workflow.open({ ...input, clientId: 999 }),
+    ).rejects.toBeInstanceOf(ClientNotFoundError);
     expect(
       await repository.listOperations({ page: 1, limit: 10 }),
     ).toMatchObject({ operations: [], total: 0 });
   });
 
-  it.each(BILLING_DOCUMENT_TYPES)(
+  it.each(OPERATION_TYPES)(
     "rejects reversed %s periods without writes",
     async (type) => {
       await expect(
-        fixture.repository.createOperation({
+        fixture.workflow.open({
           ...input,
           type,
           serviceStartAt: "2026-10-08T00:00:00Z",
@@ -73,14 +82,13 @@ describe("billing repository SQLite", () => {
   it.each([
     { quantity: "0" },
     { unitPrice: "-10" },
-    { total: "-10" },
     { unitPrice: "10.001" },
-    { total: "invalid" },
+    { vatRate: "100.01" },
   ])(
-    "rejects invalid billing amounts or discount signs %p atomically",
+    "rejects invalid billing amounts or excessive discounts %p atomically",
     async (fields) => {
       await expect(
-        fixture.repository.createOperation({
+        fixture.workflow.open({
           ...input,
           lines: [
             {
@@ -98,23 +106,50 @@ describe("billing repository SQLite", () => {
     },
   );
 
+  it("prices every line itself, ignoring the totals it receives", async () => {
+    const operation = await fixture.workflow.open({
+      ...input,
+      lines: [
+        {
+          description: "Câble",
+          quantity: "3",
+          unitPrice: "1.05",
+          vatRate: "20",
+          total: "999",
+        },
+        {
+          description: "Remise",
+          quantity: "1.5",
+          unitPrice: "-0.67",
+          vatRate: "0",
+          total: "0",
+        },
+      ],
+    });
+    // 3 × 1.05 × 1.2 = 3.78; 1.5 × -0.67 = -1.005, rounded away from zero.
+    expect(operation?.lines.map(({ total }) => total)).toEqual([
+      "3.78",
+      "-1.01",
+    ]);
+  });
+
   it.each(["card", "cheque", "bank_transfer", "cash"] as const)(
     "settles a nonzero invoice with %s once, preserving its JSON",
     async (method) => {
-      const created = await fixture.repository.createOperation(input);
+      const created = await fixture.workflow.open(input);
       expect(created).not.toBeNull();
       ok(created);
       const id = created.id;
-      const completed = await fixture.repository.completeOperation(id);
+      const completed = await fixture.workflow.complete(id);
       ok(completed);
       const payload = completed.snapshots[0].payload;
       await expect(
-        fixture.repository.payOperation(id, "free"),
+        fixture.workflow.recordPayment(id, "free"),
       ).rejects.toBeInstanceOf(BillingWorkflowConflictError);
       expect((await fixture.repository.getOperation(id))?.status).toBe(
         "payment_pending",
       );
-      const paid = await fixture.repository.payOperation(id, method);
+      const paid = await fixture.workflow.recordPayment(id, method);
       expect(paid).toMatchObject({ status: "paid", paymentMethod: method });
       ok(paid);
       expect(paid.snapshots[0]).toMatchObject({
@@ -124,33 +159,11 @@ describe("billing repository SQLite", () => {
         payload,
       });
       await expect(
-        fixture.repository.payOperation(id, method),
+        fixture.workflow.recordPayment(id, method),
       ).rejects.toBeInstanceOf(BillingWorkflowConflictError);
       expect(
         (await fixture.repository.getOperation(id))?.snapshots,
       ).toHaveLength(1);
-    },
-  );
-
-  it.each([
-    ["completeOperation", "payment_pending", "unpaid"],
-    ["payOperation", "paid", "paid"],
-  ] as const)(
-    "invoices legacy completed operations through %s",
-    async (action, status, invoiceStatus) => {
-      const created = await fixture.repository.createOperation(input);
-      ok(created);
-      fixture.database.sqlite
-        .query("UPDATE billing_documents SET status = 'completed' WHERE id = ?")
-        .run(created.id);
-      const result =
-        action === "payOperation"
-          ? await fixture.repository.payOperation(created.id, "cash")
-          : await fixture.repository.completeOperation(created.id);
-      expect(result?.status).toBe(status);
-      expect(result?.snapshots).toMatchObject([
-        { kind: "invoice", status: invoiceStatus },
-      ]);
     },
   );
 });

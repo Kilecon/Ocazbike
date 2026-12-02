@@ -28,9 +28,9 @@ describe("billing repository SQLite performance", () => {
       results.map((result) => ({
         operation: result.operation,
         iterations: result.iterations,
-        "billing_documents rows": result.documentRows,
-        "billing_quotes rows": result.quoteRows,
-        "billing_invoices rows": result.invoiceRows,
+        "operations rows": result.documentRows,
+        "quotes rows": result.quoteRows,
+        "invoices rows": result.invoiceRows,
         "mean (ms)": result.meanMs.toFixed(3),
         "p99 (ms)": result.p99Ms.toFixed(3),
       })),

@@ -1,12 +1,14 @@
+import { AppError } from "../../kernel/AppError";
+
 /**
  * Centralised UTF-8 / Unicode guards used at every text boundary
  * (HTTP request, encryption, decryption, HTTP response).
  */
 
-export const MAX_BODY_BYTES = Number(process.env.MAX_BODY_BYTES ?? 1_048_576);
+export const DEFAULT_MAX_BODY_BYTES = 1_048_576;
 const MAX_JSON_DEPTH = 32;
 
-export class RequestEncodingError extends Error {
+export class RequestEncodingError extends AppError {
   readonly code: string;
   readonly statusCode: number;
 
@@ -77,7 +79,7 @@ export function assertWellFormedDeep(value: unknown, depth = 0): void {
 /** Reads a request body once, enforcing the size limit while streaming. */
 export async function readBodyBytes(
   request: Request,
-  limit = MAX_BODY_BYTES,
+  limit = DEFAULT_MAX_BODY_BYTES,
 ): Promise<Uint8Array> {
   const declared = Number(request.headers.get("content-length"));
   if (Number.isFinite(declared) && declared > limit) throw payloadTooLarge();

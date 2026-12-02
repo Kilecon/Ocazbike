@@ -1,8 +1,8 @@
+import type { SupportNotifier } from "../application/ports";
 import type {
-  SupportNotifier,
   SupportRequestRecord,
   SupportRequestType,
-} from "../ISupportRequestRepository";
+} from "../domain/supportRequest";
 
 const requestTypePresentation: Record<
   SupportRequestType,
@@ -15,7 +15,7 @@ const requestTypePresentation: Record<
 
 export class DiscordSupportNotifier implements SupportNotifier {
   constructor(
-    private readonly webhookUrl = process.env.DISCORD_WEBHOOK_URL,
+    private readonly webhookUrl: string | undefined,
     private readonly fetchRequest: (
       input: RequestInfo | URL,
       init?: RequestInit,

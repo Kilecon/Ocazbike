@@ -22,7 +22,7 @@ export const supportRequests = sqliteTable(
     type: text("type").notNull(),
     title: text("title").notNull(),
     description: text("description").notNull(),
-    encryptionSalt: text("encryption_salt"),
+    encryptionSalt: text("encryption_salt").notNull(),
     status: text("status").notNull().default("created"),
     createdByUserId: integer("created_by_user_id").references(() => users.id, {
       onDelete: "set null",
@@ -57,6 +57,14 @@ export const supportRequests = sqliteTable(
     check(
       "support_requests_type_check",
       sql`${table.type} IN ('SR', 'INC', 'BUG')`,
+    ),
+    check(
+      "support_requests_status_check",
+      sql`${table.status} IN ('created', 'pending', 'closed')`,
+    ),
+    check(
+      "support_requests_notification_status_check",
+      sql`${table.discordNotificationStatus} IN ('pending', 'sending', 'sent', 'failed')`,
     ),
   ],
 );

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { User } from "../../types";
+import type { User } from "../../domain/model";
 import {
   type AuthIntegrationFixture,
   expectAuthResponse,

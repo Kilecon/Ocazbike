@@ -1,12 +1,12 @@
 import { expect } from "bun:test";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
-import type { RefreshSession } from "../../IAuthRepositories";
+import type { RefreshSession } from "../../application/ports";
+import type { User } from "../../domain/model";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "../../infrastructure/DrizzleAuthRepositories";
-import type { User } from "../../types";
 
 export const SAMPLES = 100;
 export const OPERATIONS_PER_SAMPLE = 10;

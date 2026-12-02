@@ -1,11 +1,12 @@
 import { describe, expect, it } from "bun:test";
+import { normalizeClient } from "../../domain/client";
 import { createHarness } from "./helpers";
 
 describe("GET /clients contract", () => {
   it("returns a paginated public projection without private or audit fields", async () => {
     const { clients, request, authorization } = createHarness();
     await clients.create(
-      {
+      normalizeClient({
         firstname: "Ada",
         lastname: "Lovelace",
         email: "ada@example.com",
@@ -14,7 +15,7 @@ describe("GET /clients contract", () => {
         addressComplement: "Bâtiment A",
         identityCardNumber: "ID-123",
         privatenote: "Sensitive note",
-      },
+      }),
       1,
     );
 
@@ -51,11 +52,11 @@ describe("GET /clients contract", () => {
     const { clients, request, authorization } = createHarness();
     for (const firstname of ["Ada", "Grace", "Katherine"]) {
       await clients.create(
-        {
+        normalizeClient({
           firstname,
           lastname: "Engineer",
           email: `${firstname.toLowerCase()}@example.com`,
-        },
+        }),
         1,
       );
     }

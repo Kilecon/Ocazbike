@@ -1,14 +1,37 @@
-import { meter } from "../plugins/telemetry";
+import { type Attributes, type Counter, metrics } from "@opentelemetry/api";
+import { DEFAULT_SERVICE_NAME } from "./serviceName";
 
-export const requestsCounter = meter.createCounter("http_requests_total", {
-  description: "Total HTTP requests",
-});
+let meterName = DEFAULT_SERVICE_NAME;
 
-export const errorsCounter = meter.createCounter("http_errors_total");
+/** Names the meter of the counters created from now on. */
+export function useMeter(name: string) {
+  meterName = name;
+}
 
-export const loginRateLimitBlocksCounter = meter.createCounter(
+/**
+ * A counter created on first use, from the meter provider registered by then:
+ * counters created at import would stay no-ops once telemetry starts.
+ */
+function lazyCounter(name: string, description?: string) {
+  let counter: Counter | undefined;
+  return {
+    add(value: number, attributes?: Attributes) {
+      counter ??= metrics
+        .getMeter(meterName)
+        .createCounter(name, { description });
+      counter.add(value, attributes);
+    },
+  };
+}
+
+export const requestsCounter = lazyCounter(
+  "http_requests_total",
+  "Total HTTP requests",
+);
+
+export const errorsCounter = lazyCounter("http_errors_total");
+
+export const loginRateLimitBlocksCounter = lazyCounter(
   "auth_login_rate_limit_blocks_total",
-  {
-    description: "Login rate-limit lock events by subject type",
-  },
+  "Login rate-limit lock events by subject type",
 );

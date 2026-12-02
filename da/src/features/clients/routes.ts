@@ -3,26 +3,28 @@ import {
   optionalPhoneSchema,
   phoneSchema,
 } from "../../shared/validation/phone";
-import {
-  readAuthUserId,
-  requireAdmin,
-  requireAuth,
-} from "../auth/authorization";
-import type { IUserRepository } from "../auth/IAuthRepositories";
-import type { JwtService } from "../auth/jwt";
-import type { ClientService } from "./service";
+import type { AccessControl } from "../auth/routes/authorization";
+import type { ClientService } from "./application/ClientService";
+import { ClientNotFoundError } from "./domain/errors";
+
+const name = t.String({
+  minLength: 1,
+  maxLength: 100,
+  pattern: String.raw`\S`,
+});
+const email = t.String({ format: "email", maxLength: 254 });
 
 const clientFields = {
-  firstname: t.String({ minLength: 1, pattern: String.raw`\S` }),
-  lastname: t.String({ minLength: 1, pattern: String.raw`\S` }),
-  email: t.Optional(
-    t.Union([t.String({ format: "email" }), t.Literal(""), t.Null()]),
-  ),
+  firstname: name,
+  lastname: name,
+  email: t.Optional(t.Union([email, t.Literal(""), t.Null()])),
   phonenumber: t.Optional(t.Union([optionalPhoneSchema, t.Null()])),
-  address: t.Optional(t.String()),
-  addressComplement: t.Optional(t.String()),
-  identityCardNumber: t.Optional(t.Union([t.String(), t.Null()])),
-  privatenote: t.Optional(t.String()),
+  address: t.Optional(t.String({ maxLength: 500 })),
+  addressComplement: t.Optional(t.String({ maxLength: 200 })),
+  identityCardNumber: t.Optional(
+    t.Union([t.String({ maxLength: 50 }), t.Null()]),
+  ),
+  privatenote: t.Optional(t.String({ maxLength: 5000 })),
 };
 
 const individualClient = {
@@ -35,17 +37,17 @@ const individualClient = {
 const professionalClient = {
   ...clientFields,
   isProfessional: t.Literal(true),
-  siret: t.Optional(t.Union([t.String(), t.Null()])),
-  companyName: t.Optional(t.Union([t.String(), t.Null()])),
+  siret: t.Optional(t.Union([t.String({ maxLength: 32 }), t.Null()])),
+  companyName: t.Optional(t.Union([t.String({ maxLength: 200 }), t.Null()])),
 };
 
 const clientBody = t.Union([
-  t.Object({ ...individualClient, email: t.String({ format: "email" }) }),
+  t.Object({ ...individualClient, email }),
   t.Object({
     ...individualClient,
     phonenumber: phoneSchema,
   }),
-  t.Object({ ...professionalClient, email: t.String({ format: "email" }) }),
+  t.Object({ ...professionalClient, email }),
   t.Object({
     ...professionalClient,
     phonenumber: phoneSchema,
@@ -54,17 +56,14 @@ const clientBody = t.Union([
 
 export function createClientRoutes(
   service: ClientService,
-  jwt: JwtService,
-  users: IUserRepository,
+  accessControl: AccessControl,
 ) {
   return new Elysia({ prefix: "/clients" })
+    .use(accessControl)
     .post(
       "/",
-      async ({ body, request, set }) => {
-        const client = await service.createClient(
-          body,
-          readAuthUserId(request),
-        );
+      async ({ body, actor, set }) => {
+        const client = await service.createClient(body, actor.id);
         set.status = 201;
         return client;
       },
@@ -75,38 +74,32 @@ export function createClientRoutes(
             "Crée une fiche client. Les téléphones sont validés avec libphonenumber-js : France par défaut, ou indicatif international. Réservé aux administrateurs et sous-administrateurs authentifiés.",
           tags: ["Clients"],
         },
-        beforeHandle: requireAuth(jwt, users),
+        access: "clients.register",
         body: clientBody,
       },
     )
     .put(
       "/:clientId",
-      async ({ body, params, request, set }) => {
+      async ({ body, params, actor }) => {
         const client = await service.updateClient(
           params.clientId,
           body,
-          readAuthUserId(request),
+          actor.id,
         );
-        if (!client) {
-          set.status = 404;
-          return { error: "Client not found" };
-        }
+        if (!client) throw new ClientNotFoundError();
         return client;
       },
       {
-        beforeHandle: requireAdmin(jwt, users),
+        access: "clients.edit",
         params: t.Object({ clientId: t.Numeric({ minimum: 1 }) }),
         body: clientBody,
       },
     )
     .get(
       "/:clientId",
-      async ({ params, set }) => {
+      async ({ params }) => {
         const client = await service.getClient(params.clientId);
-        if (!client) {
-          set.status = 404;
-          return { error: "Client not found" };
-        }
+        if (!client) throw new ClientNotFoundError();
         return client;
       },
       {
@@ -116,7 +109,7 @@ export function createClientRoutes(
             "Retourne les informations d'un client. Réservé aux utilisateurs authentifiés.",
           tags: ["Clients"],
         },
-        beforeHandle: requireAuth(jwt, users),
+        access: "clients.consult",
         params: t.Object({ clientId: t.Numeric({ minimum: 1 }) }),
       },
     )
@@ -133,10 +126,10 @@ export function createClientRoutes(
         detail: {
           summary: "Lister les clients",
           description:
-            "Liste les clients avec pagination (10 par page par défaut, 50 maximum) et recherche trigramme. La recherche accepte le prénom et le nom ensemble, dans les deux ordres, sans distinction de casse ni d'accents.",
+            "Liste les clients avec pagination (10 par page par défaut, 50 maximum) et recherche trigramme. La recherche doit contenir au moins un mot de 3 caractères (422 CLIENT_SEARCH_TOO_SHORT sinon) ; elle accepte le prénom et le nom ensemble, dans les deux ordres, sans distinction de casse ni d'accents.",
           tags: ["Clients"],
         },
-        beforeHandle: requireAuth(jwt, users),
+        access: "clients.consult",
         query: t.Object({
           page: t.Integer({ minimum: 1, default: 1 }),
           limit: t.Numeric({

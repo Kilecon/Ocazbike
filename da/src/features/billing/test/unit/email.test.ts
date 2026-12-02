@@ -1,24 +1,40 @@
 import { describe, expect, it } from "bun:test";
-import { renderDocumentTemplateFromData } from "../../../../../../spa/src/features/billing-documents/render";
-import { documentDataFromSnapshot } from "../../../../../../spa/src/features/billing-documents/snapshot";
-import { documentLogo } from "../../../../../../spa/src/features/billing-documents/templates/layout";
+import {
+  type DocumentIssuer,
+  documentDataFromSnapshot,
+  documentLogo,
+  renderDocumentTemplateFromData,
+} from "@ocazbike/billing-documents";
 import { loadSmtpConfig } from "../../../../shared/mail/SmtpMailer";
 import {
   GotenbergPdfRenderer,
   PdfRenderingError,
 } from "../../../../shared/pdf/GotenbergPdfRenderer";
-import { EMPTY_STORE_INFORMATION } from "../../../store-information/model";
-import { billingEmailDay } from "../../email/BillingDocumentEmailService";
+import { billingEmailDay } from "../../application/BillingDocumentEmailService";
+import type { DocumentSnapshot } from "../../application/views";
 import {
   renderBillingDocumentHtml,
   renderBillingDocumentPdf,
-} from "../../email/renderBillingDocumentPdf";
-import type { BillingDocumentSnapshot } from "../../IBillingDocumentRepository";
+} from "../../presentation/renderBillingDocumentPdf";
+
+const EMPTY_ISSUER: DocumentIssuer = {
+  name: "",
+  address: "",
+  phone: "",
+  secondaryPhone: "",
+  email: "",
+  siret: "",
+  apeCode: "",
+  vatNumber: "",
+  bankName: "",
+  iban: "",
+  bic: "",
+};
 
 function snapshot(
   kind: "quote" | "invoice",
   professional: boolean,
-): BillingDocumentSnapshot {
+): DocumentSnapshot {
   return {
     kind,
     status: kind === "quote" ? "accepted" : "paid",
@@ -28,6 +44,7 @@ function snapshot(
     paymentMethod: "bank_transfer",
     payload: {
       documentNumber: `${kind}-2026-42`,
+      documentKind: kind,
       type: "purchase",
       date: Date.UTC(2026, 0, 5),
       validUntil: Date.UTC(2026, 1, 5),
@@ -114,7 +131,7 @@ describe("HTML billing PDFs", () => {
       for (const professional of [false, true]) {
         const document = snapshot(kind, professional);
         const store = {
-          ...EMPTY_STORE_INFORMATION,
+          ...EMPTY_ISSUER,
           name: "EntrepriseInconnue",
         };
         const expected = renderDocumentTemplateFromData(
@@ -161,7 +178,7 @@ describe("HTML billing PDFs", () => {
     try {
       const html = renderBillingDocumentHtml(
         snapshot("invoice", true),
-        EMPTY_STORE_INFORMATION,
+        EMPTY_ISSUER,
       );
       const result = await new GotenbergPdfRenderer(
         server.url.toString(),

@@ -1,17 +1,35 @@
 import { eq } from "drizzle-orm";
+import { z } from "zod";
 import type { DataProtector } from "../../../shared/crypto/DataProtector";
 import type { AppDatabase } from "../../../shared/database/db";
 import { storeInformation as storeInformationTable } from "../../../shared/database/schema/storeInformation";
-import type { IStoreInformationRepository } from "../IStoreInformationRepository";
+import type { StoreInformationRepository } from "../application/ports";
 import {
   EMPTY_STORE_INFORMATION,
   normalizeStoreInformation,
-  STORE_INFORMATION_ID,
   type StoreInformation,
-} from "../model";
+} from "../domain/storeInformation";
+
+/** The shop details are a single row. */
+const STORE_INFORMATION_ID = "ocazbike";
+
+const storedInformation = z.object({
+  name: z.string(),
+  address: z.string(),
+  phone: z.string(),
+  // Absent from details stored before it existed.
+  secondaryPhone: z.string().default(""),
+  email: z.string(),
+  siret: z.string(),
+  apeCode: z.string(),
+  vatNumber: z.string(),
+  bankName: z.string(),
+  iban: z.string(),
+  bic: z.string(),
+});
 
 export class DrizzleStoreInformationRepository
-  implements IStoreInformationRepository
+  implements StoreInformationRepository
 {
   constructor(
     private readonly database: AppDatabase,
@@ -35,49 +53,46 @@ export class DrizzleStoreInformationRepository
       throw new Error("Store information payload is unexpectedly empty");
     }
 
-    const parsed: unknown = JSON.parse(plaintext);
-    if (!parsed || typeof parsed !== "object" || Array.isArray(parsed)) {
+    const parsed = storedInformation.safeParse(JSON.parse(plaintext));
+    if (!parsed.success) {
       throw new Error("Stored store information has an invalid shape");
     }
-    const information = { secondaryPhone: "", ...parsed };
-    if (!isStoreInformation(information)) {
-      throw new Error("Stored store information has an invalid shape");
-    }
-    return normalizeStoreInformation(information);
+    return normalizeStoreInformation(parsed.data);
   }
 
   async update(information: StoreInformation): Promise<StoreInformation> {
     const normalized = normalizeStoreInformation(information);
-    const salt = this.protector.createSalt();
-    const encryptedPayload = this.protector
-      .createFieldProtector(salt)
-      .encrypt(JSON.stringify(normalized));
-    const updatedAt = new Date().toISOString();
-
+    const row = this.encryptedRow(normalized);
     await this.database
       .insert(storeInformationTable)
-      .values({
-        id: STORE_INFORMATION_ID,
-        encryptedPayload,
-        encryptionSalt: salt.toString("base64url"),
-        updatedAt,
-      })
+      .values(row)
       .onConflictDoUpdate({
         target: storeInformationTable.id,
         set: {
-          encryptedPayload,
-          encryptionSalt: salt.toString("base64url"),
-          updatedAt,
+          encryptedPayload: row.encryptedPayload,
+          encryptionSalt: row.encryptionSalt,
+          updatedAt: row.updatedAt,
         },
       });
-
     return normalized;
   }
-}
 
-function isStoreInformation(value: unknown): value is StoreInformation {
-  if (!value || typeof value !== "object") return false;
-  return Object.keys(EMPTY_STORE_INFORMATION).every(
-    (key) => typeof (value as Record<string, unknown>)[key] === "string",
-  );
+  async initialize(information: StoreInformation): Promise<void> {
+    await this.database
+      .insert(storeInformationTable)
+      .values(this.encryptedRow(normalizeStoreInformation(information)))
+      .onConflictDoNothing({ target: storeInformationTable.id });
+  }
+
+  private encryptedRow(information: StoreInformation) {
+    const salt = this.protector.createSalt();
+    return {
+      id: STORE_INFORMATION_ID,
+      encryptedPayload: this.protector
+        .createFieldProtector(salt)
+        .encrypt(JSON.stringify(information)),
+      encryptionSalt: salt.toString("base64url"),
+      updatedAt: new Date().toISOString(),
+    };
+  }
 }
