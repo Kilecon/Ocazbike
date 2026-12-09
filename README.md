@@ -74,6 +74,49 @@ arrêter l'aperçu ; il n'est pas disponible dans le build de production.
 
 ## Docker et informations complémentaires
 
+### Déployer sans checkout sur le VPS
+
+Le workflow [`deploy-release.yml`](.github/workflows/deploy-release.yml) construit,
+teste et publie les images API, SPA et Garage sur GHCR depuis GitHub Actions.
+Il transfère ensuite au VPS un bundle versionné contenant uniquement Compose,
+les configurations d'infrastructure et les scripts de release : le serveur ne
+clone ni ne récupère le dépôt. Les images doivent être publiques sur GHCR, ou
+le compte Docker du VPS doit disposer d'un accès en lecture aux packages privés.
+
+Pour préparer le serveur :
+
+- installer Docker avec le plugin Compose et créer le réseau externe `proxying`
+  utilisé par le reverse proxy ;
+- configurer `VPS_DIR` comme chemin absolu, déjà existant et accessible au
+  compte de déploiement (UID/GID `1002`) ;
+- conserver les secrets et la configuration persistante dans
+  `VPS_DIR/da/.env` et `VPS_DIR/da/secrets/`. Les métadonnées de release sont
+  conservées dans `VPS_DIR/data/release/` ; les données applicatives restent
+  dans les volumes Docker nommés et ne doivent pas être supprimées. La police
+  Chillax sous licence doit être présente dans
+  `VPS_DIR/da/secrets/Chillax-Variable.woff2` avant le lancement du workflow ;
+- si les images GHCR sont privées, connecter une fois le compte de déploiement
+  au registre avec un jeton de lecture des packages (`read:packages`) ;
+- configurer les secrets et variables de l'environnement GitHub `release`
+  utilisés dans le workflow, notamment les accès SSH, les secrets applicatifs,
+  `SPA_API_URL` et `CORS_ORIGIN`.
+
+Lancer ensuite le workflow `Deploy release Ocazbike` depuis la branche
+`develop` dans l'onglet Actions de GitHub. Pour un rollback manuel depuis le
+VPS, avec le compte de déploiement :
+
+```sh
+export VPS_DIR=/chemin/absolu/vers/ocazbike
+bash "$VPS_DIR/data/release/manage-release.sh" rollback
+```
+
+À chaque release, le workflow place les fichiers de déploiement dans
+`VPS_DIR/releases/<commit>` et les images sont tirées par digest. Ces bundles
+doivent être conservés pour permettre le rollback. Une installation existante
+peut garder son ancien checkout pendant la migration : le nouveau déploiement
+ne l'utilise plus. Ne supprimer d'anciens fichiers qu'après avoir vérifié que
+secrets, sauvegardes et données persistantes sont bien conservés.
+
 Les gabarits de devis et de factures et le calcul des montants des lignes sont
 partagés par l'API et l'interface dans
 [`packages/billing-documents`](packages/billing-documents). Les deux

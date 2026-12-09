@@ -39,7 +39,9 @@ printf 'test-password-long' > "$temporary/grafana_password"
 chmod 644 "$temporary"/*
 
 # Render the real release config, isolating only images, host ports, logging and sources.
-docker compose -p "$project" --env-file "$ROOT/da/.env" -f "$ROOT/infra/compose.release.yaml" config --format json |
+docker compose -p "$project" --env-file "$ROOT/da/.env" \
+  -f "$ROOT/infra/compose.release.yaml" \
+  -f "$ROOT/infra/compose.release.build.yaml" config --format json |
   jq --arg directory "$temporary" --arg project "$project" '
     .secrets |= with_entries(.value.file = ($directory + "/" + .key)) |
     .networks.proxying = {internal: true} |

@@ -2,10 +2,6 @@ services:
 # use reverse proxy of the vps  to redirect on front, front to api
   api:
     image: ${RELEASE_API_IMAGE:-ocazbike-api:release}
-    build:
-      context: ../da
-      additional_contexts:
-        billing-documents: ../packages/billing-documents
     restart: unless-stopped
     init: true
     #pids_limit: 100
@@ -163,14 +159,6 @@ services:
 
   spa:
     image: ${RELEASE_SPA_IMAGE:-ocazbike-spa:release}
-    build:
-      context: ../spa
-      dockerfile: Dockerfile
-      additional_contexts:
-        billing-documents: ../packages/billing-documents
-      args:
-        BUN_PUBLIC_API_URL: ${SPA_API_URL:-http://localhost:3000}
-        BUN_PUBLIC_APP_ID: ${SPA_APP_ID:-my-spa}
     restart: unless-stopped
     init: true
     user: "10003:10003"
@@ -322,9 +310,6 @@ services:
 
   garage:
     image: ${RELEASE_GARAGE_IMAGE:-ocazbike-garage:release}
-    build:
-      context: ./docker
-      dockerfile: Dockerfile.garage
     restart: unless-stopped
     init: true
 
@@ -679,29 +664,29 @@ volumes:
 
 secrets:
   grafana_user:
-    file: ../da/secrets/grafana_user
+    file: ${VPS_DIR:-..}/da/secrets/grafana_user
   
   grafana_password:
-    file: ../da/secrets/grafana_password
+    file: ${VPS_DIR:-..}/da/secrets/grafana_password
   jwt_secret:
-    file: ../da/secrets/jwt_secret
+    file: ${VPS_DIR:-..}/da/secrets/jwt_secret
   encryption_key:
-    file: ../da/secrets/encryption_key
+    file: ${VPS_DIR:-..}/da/secrets/encryption_key
   bootstrap_admin_password:
-    file: ../da/secrets/bootstrap_admin_password
+    file: ${VPS_DIR:-..}/da/secrets/bootstrap_admin_password
   discord_webhook_url:
-    file: ../da/secrets/discord_webhook_url
+    file: ${VPS_DIR:-..}/da/secrets/discord_webhook_url
   store_information_initial_data:
-    file: ../da/secrets/store_information_initial_data
+    file: ${VPS_DIR:-..}/da/secrets/store_information_initial_data
   smtp_password:
-    file: ../da/secrets/smtp_password
+    file: ${VPS_DIR:-..}/da/secrets/smtp_password
   mailpit_smtp_auth:
-    file: ../da/secrets/mailpit_smtp_auth
+    file: ${VPS_DIR:-..}/da/secrets/mailpit_smtp_auth
   garage_rpc_secret:
-    file: ../da/secrets/garage_rpc_secret
+    file: ${VPS_DIR:-..}/da/secrets/garage_rpc_secret
   garage_access_key:
-    file: ../da/secrets/garage_access_key
+    file: ${VPS_DIR:-..}/da/secrets/garage_access_key
   garage_secret_key:
-    file: ../da/secrets/garage_secret_key
+    file: ${VPS_DIR:-..}/da/secrets/garage_secret_key
   garage_credentials:
-    file: ../da/secrets/garage_credentials
+    file: ${VPS_DIR:-..}/da/secrets/garage_credentials

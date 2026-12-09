@@ -94,7 +94,10 @@ jobs:
           SPA_APP_ID: ${{ vars.SPA_APP_ID || 'my-spa' }}
         run: |
           : "${SPA_API_URL:?Configure SPA_API_URL for the release environment}"
-          docker compose --env-file /dev/null -f infra/compose.release.yaml build --pull api spa garage
+          docker compose --env-file /dev/null \
+            -f infra/compose.release.yaml \
+            -f infra/compose.release.build.yaml \
+            build --pull api spa garage
 
       - name: Install Trivy
         if: ${{ inputs.skip_trivy == false }}
@@ -131,6 +134,46 @@ jobs:
             fi
             printf '%s=%s@%s\n' "$service" "$image" "$digest" >> "$GITHUB_OUTPUT"
           done
+
+      - name: Upload versioned deployment bundle
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_USERNAME: ${{ secrets.VPS_USERNAME }}
+          VPS_SSH_KEY: ${{ secrets.VPS_SSH_KEY }}
+          VPS_SSH_PORT: ${{ vars.VPS_SSH_PORT || 22 }}
+          VPS_HOST_FINGERPRINT: ${{ vars.VPS_HOST_FINGERPRINT }}
+          VPS_DIR: ${{ secrets.VPS_DIR }}
+        run: |
+          set -eu
+          : "${VPS_HOST:?Missing VPS_HOST}" \
+            "${VPS_USERNAME:?Missing VPS_USERNAME}" \
+            "${VPS_SSH_KEY:?Missing VPS_SSH_KEY}" \
+            "${VPS_DIR:?Missing VPS_DIR}"
+          key="$(mktemp)"
+          known_hosts="$(mktemp)"
+          bundle="$(mktemp)"
+          trap 'rm -f "$key" "$known_hosts" "$bundle"' EXIT
+          printf '%s\n' "$VPS_SSH_KEY" > "$key"
+          chmod 600 "$key"
+          ssh-keyscan -H -p "$VPS_SSH_PORT" "$VPS_HOST" > "$known_hosts" 2>/dev/null
+          fingerprints="$(ssh-keygen -lf "$known_hosts" | awk '{print $2}')"
+          if ! grep -Fxq "$VPS_HOST_FINGERPRINT" <<< "$fingerprints"; then
+            echo "::error::VPS host fingerprint mismatch."
+            exit 1
+          fi
+          tar -czf "$bundle" -- \
+            infra/compose.release.yaml \
+            infra/compose.falco.yaml \
+            infra/docker \
+            infra/scripts/manage-release.sh \
+            infra/scripts/init-release-secrets.sh \
+            infra/scripts/start-falco.sh
+          scp -P "$VPS_SSH_PORT" \
+            -i "$key" \
+            -o StrictHostKeyChecking=yes \
+            -o "UserKnownHostsFile=$known_hosts" \
+            "$bundle" \
+            "$VPS_USERNAME@$VPS_HOST:$VPS_DIR/release-bundle-$GITHUB_SHA.tar.gz"
 
       - name: Prepare release secrets
         env:
@@ -172,21 +215,48 @@ jobs:
             set -eu
             : "${RELEASE_API_IMAGE:?Missing published API image}" \
               "${RELEASE_SPA_IMAGE:?Missing published SPA image}" \
-              "${RELEASE_GARAGE_IMAGE:?Missing published Garage image}"
+              "${RELEASE_GARAGE_IMAGE:?Missing published Garage image}" \
+              "${VPS_DIR:?Missing VPS_DIR}" \
+              "${DEPLOY_SHA:?Missing DEPLOY_SHA}"
+            if [ "${#DEPLOY_SHA}" -ne 40 ]; then
+              echo "Invalid deployment revision." >&2
+              exit 1
+            fi
             if [ "$(id -u)" != 1002 ] || [ "$(id -g)" != 1002 ]; then
               echo "Unexpected deployment account UID/GID." >&2
               exit 1
             fi
-            cd "$VPS_DIR"
+            case "$DEPLOY_SHA" in
+              *[!0-9a-f]*)
+                echo "Invalid deployment revision." >&2
+                exit 1
+                ;;
+            esac
 
-            if [ -n "$(git status --porcelain --untracked-files=no)" ]; then
-              echo "Tracked files have local changes; deployment refused." >&2
+            bundle="$VPS_DIR/release-bundle-$DEPLOY_SHA.tar.gz"
+            release_dir="$VPS_DIR/releases/$DEPLOY_SHA"
+            if [ ! -s "$bundle" ]; then
+              echo "Release bundle is missing on the VPS." >&2
               exit 1
             fi
-
-            git fetch origin develop
-            git merge-base --is-ancestor "$DEPLOY_SHA" FETCH_HEAD
-            manager=$(mktemp)
-            trap 'rm -f -- "$manager"' EXIT
-            git show "$DEPLOY_SHA:infra/scripts/manage-release.sh" > "$manager"
-            bash "$manager" deploy
+            mkdir -p "$VPS_DIR/releases" "$VPS_DIR/da/secrets"
+            if [ -L "$release_dir" ]; then
+              echo "Refusing a symlinked release directory." >&2
+              exit 1
+            fi
+            mkdir -p "$release_dir"
+            tar -xzf "$bundle" --no-same-owner -C "$release_dir"
+            for file in \
+              infra/compose.release.yaml \
+              infra/compose.falco.yaml \
+              infra/scripts/manage-release.sh \
+              infra/scripts/init-release-secrets.sh \
+              infra/scripts/start-falco.sh; do
+              if [ ! -f "$release_dir/$file" ]; then
+                echo "Release bundle is incomplete: $file" >&2
+                exit 1
+              fi
+            done
+            rm -f -- "$bundle"
+            export RELEASE_DIR="$release_dir"
+            bash "$release_dir/infra/scripts/manage-release.sh" deploy

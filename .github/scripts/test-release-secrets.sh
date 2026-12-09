@@ -19,6 +19,7 @@ trap cleanup EXIT
 mkdir -p "$temporary/infra/scripts" "$temporary/da/secrets"
 cp "$ROOT/infra/compose.yaml" "$ROOT/infra/compose.release.yaml" "$temporary/infra/"
 cp "$ROOT/infra/scripts/init-release-secrets.sh" "$temporary/infra/scripts/"
+export VPS_DIR="$temporary" RELEASE_DIR="$temporary"
 export GITHUB_ENV="$temporary/github-env"
 export JWT_SECRET=01234567890123456789012345678901
 export BOOTSTRAP_ADMIN_PASSWORD=test-bootstrap-password
