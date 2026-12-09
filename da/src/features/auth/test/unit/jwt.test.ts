@@ -1,7 +1,7 @@
 import { describe, expect, it } from "bun:test";
 import { createHmac } from "node:crypto";
-import { InvalidAuthTokenError } from "../../errors";
-import { JwtService } from "../../jwt";
+import { InvalidAuthTokenError } from "../../domain/errors";
+import { JwtService } from "../../infrastructure/JwtService";
 
 const secret = "jwt-unit-test-secret-with-at-least-32-characters";
 const jwt = new JwtService(secret);

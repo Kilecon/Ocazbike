@@ -1,11 +1,8 @@
 import { describe, expect, it } from "bun:test";
-import type {
-  ClientPage,
-  ClientRecord,
-  CreateClientInput,
-  IClientRepository,
-} from "../../IClientRepository";
-import { ClientService } from "../../service";
+import { ClientService } from "../../application/ClientService";
+import type { ClientPage, ClientRepository } from "../../application/ports";
+import type { ClientData, ClientRecord } from "../../domain/client";
+import { InvalidClientError } from "../../domain/errors";
 
 function createClientRecord(
   overrides: Partial<ClientRecord> = {},
@@ -32,12 +29,12 @@ function createClientRecord(
 
 function createRepository(client = createClientRecord()) {
   const calls: string[] = [];
-  const repository: IClientRepository = {
-    async create(_input: CreateClientInput, actorUserId: number) {
+  const repository: ClientRepository = {
+    async create(_data: ClientData, actorUserId: number) {
       calls.push(`create:${actorUserId}`);
       return client;
     },
-    async update(id: number, _input: CreateClientInput, actorUserId: number) {
+    async update(id: number, _data: ClientData, actorUserId: number) {
       calls.push(`update:${id}:${actorUserId}`);
       return id === client.id ? client : null;
     },
@@ -60,18 +57,36 @@ function createRepository(client = createClientRecord()) {
 }
 
 describe("ClientService", () => {
-  it("preserves the create response and forwards the authenticated actor", async () => {
+  it("projects the create response and forwards the authenticated actor", async () => {
     const client = createClientRecord();
     const { calls, repository } = createRepository(client);
     const service = new ClientService(repository);
 
+    const created = await service.createClient(
+      { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+      7,
+    );
+
+    const { modifiedByUserId: _modifiedByUserId, ...detail } = client;
+    expect(created).toEqual(detail);
+    expect(calls).toEqual(["create:7"]);
+  });
+
+  it("refuses an invalid client before reaching the repository", async () => {
+    const { calls, repository } = createRepository();
+    const service = new ClientService(repository);
+
     await expect(
-      service.createClient(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+      service.createClient({ firstname: "Ada", lastname: "Lovelace" }, 7),
+    ).rejects.toBeInstanceOf(InvalidClientError);
+    await expect(
+      service.updateClient(
+        1,
+        { firstname: " ", lastname: "Lovelace", email: "ada@example.com" },
         7,
       ),
-    ).resolves.toEqual(client);
-    expect(calls).toEqual(["create:7"]);
+    ).rejects.toBeInstanceOf(InvalidClientError);
+    expect(calls).toEqual([]);
   });
 
   it("projects detail and update responses without the internal modifier id", async () => {

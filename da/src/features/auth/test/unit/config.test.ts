@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { loadAuthConfig } from "../../config";
+import { loadAuthConfig } from "../../infrastructure/config";
 
 describe("loadAuthConfig", () => {
   it("loads defaults and a required JWT secret", () => {

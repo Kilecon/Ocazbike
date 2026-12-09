@@ -14,7 +14,7 @@ export const API_DOCUMENTATION = {
     title: "Système de Gestion de Clients et Facturation",
     version: "1.0.0",
     description:
-      "API complète pour la gestion des clients, documents de facturation, réparations et demandes de support. Sécurisée par JWT avec rôles (Admin, Subadmin, User).",
+      "API complète pour la gestion des clients, des opérations (réparations, ventes, rachats, locations) avec leurs devis et factures et demandes de support. Sécurisée par JWT avec rôles (Admin, Subadmin, User).",
     contact: {
       name: "Support Technique",
       email: "support@example.com",
@@ -200,7 +200,7 @@ export const API_DOCUMENTATION = {
         },
       },
 
-      BillingDocument: {
+      Operation: {
         type: "object",
         required: ["id", "clientId", "type", "date", "status"],
         properties: {

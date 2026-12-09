@@ -54,7 +54,7 @@ export class DataProtector {
     );
   }
 
-  static fromEnvironment(value = process.env.ENCRYPTION_KEY): DataProtector {
+  static fromEnvironment(value: string | undefined): DataProtector {
     if (!value || !ENCRYPTION_KEY_PATTERN.test(value)) {
       throw new Error(
         "ENCRYPTION_KEY must be set to 64 hexadecimal characters (32 random bytes)",

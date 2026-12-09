@@ -9,12 +9,12 @@ import {
 import { ok } from "node:assert/strict";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
-import { ensureBootstrapAdmin } from "../../bootstrapAdmin";
+import { ensureBootstrapAdmin } from "../../application/bootstrapAdmin";
+import { BcryptPasswordHasher } from "../../infrastructure/BcryptPasswordHasher";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "../../infrastructure/DrizzleAuthRepositories";
-import { BcryptPasswordHasher } from "../../password";
 
 const protector = new DataProtector(Buffer.alloc(32, 12));
 const revokedRetentionMs = 7 * 24 * 60 * 60 * 1000;

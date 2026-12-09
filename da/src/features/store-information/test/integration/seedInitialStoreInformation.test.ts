@@ -2,9 +2,9 @@ import { describe, expect, it } from "bun:test";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { storeInformation as storeInformationTable } from "../../../../shared/database/schema/storeInformation";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
+import { seedInitialStoreInformation } from "../../application/seedInitialStoreInformation";
+import { EMPTY_STORE_INFORMATION } from "../../domain/storeInformation";
 import { DrizzleStoreInformationRepository } from "../../infrastructure/DrizzleStoreInformationRepository";
-import { EMPTY_STORE_INFORMATION } from "../../model";
-import { seedInitialStoreInformation } from "../../seedInitialStoreInformation";
 
 describe("initial store information seeding", () => {
   it("encrypts the initial values, treats dashes as empty, and never overwrites", async () => {
@@ -25,13 +25,11 @@ describe("initial store information seeding", () => {
 
     try {
       await seedInitialStoreInformation(
-        database.database,
-        protector,
+        new DrizzleStoreInformationRepository(database.database, protector),
         initialData,
       );
       await seedInitialStoreInformation(
-        database.database,
-        protector,
+        new DrizzleStoreInformationRepository(database.database, protector),
         JSON.stringify({
           name: "Different name",
           address: "-",
@@ -100,8 +98,7 @@ describe("initial store information seeding", () => {
       try {
         await expect(
           seedInitialStoreInformation(
-            database.database,
-            protector,
+            new DrizzleStoreInformationRepository(database.database, protector),
             JSON.stringify({
               ...EMPTY_STORE_INFORMATION,
               [field]: "1234567890",
@@ -119,7 +116,10 @@ describe("initial store information seeding", () => {
     const protector = new DataProtector(Buffer.alloc(32, 31));
     try {
       await expect(
-        seedInitialStoreInformation(database.database, protector, "invalid"),
+        seedInitialStoreInformation(
+          new DrizzleStoreInformationRepository(database.database, protector),
+          "invalid",
+        ),
       ).rejects.toThrow("STORE_INFORMATION_INITIAL_DATA must be valid JSON");
     } finally {
       database.cleanup();

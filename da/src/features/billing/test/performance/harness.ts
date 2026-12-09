@@ -2,9 +2,14 @@ import { expect } from "bun:test";
 import { ok } from "node:assert/strict";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
+import { normalizeClient } from "../../../clients/domain/client";
 import { DrizzleClientRepository } from "../../../clients/infrastructure/DrizzleClientRepository";
-import type { CreateBillingOperationInput } from "../../IBillingDocumentRepository";
-import { DrizzleBillingDocumentRepository } from "../../infrastructure/DrizzleBillingDocumentRepository";
+import type {
+  OpenOperationCommand,
+  OperationWorkflow,
+} from "../../application/OperationWorkflow";
+import { DrizzleOperationRepository } from "../../infrastructure/DrizzleOperationRepository";
+import { operationWorkflow } from "../fakes/operationWorkflow";
 
 export const SAMPLES = 100;
 export const OPERATIONS_PER_SAMPLE = 10;
@@ -13,7 +18,8 @@ export const P99_LIMIT_MS = 25;
 
 export interface PerformanceContext {
   database: ReturnType<typeof createTestDatabase>;
-  repository: DrizzleBillingDocumentRepository;
+  repository: DrizzleOperationRepository;
+  workflow: OperationWorkflow;
   clientId: number;
   operationId: number;
 }
@@ -38,10 +44,7 @@ export interface PerformanceCase {
   ) => Promise<unknown>;
 }
 
-export function makeInput(
-  clientId: number,
-  index = 0,
-): CreateBillingOperationInput {
+export function makeInput(clientId: number, index = 0): OpenOperationCommand {
   return {
     clientId,
     type: "repair",
@@ -69,27 +72,33 @@ export async function createPerformanceContext(): Promise<PerformanceContext> {
     const clients = new DrizzleClientRepository(database.database, protector);
     const actor = database.sqlite
       .query(
-        "INSERT INTO users (email, encryption_salt, password_hash) VALUES (?, ?, ?) RETURNING id",
+        "INSERT INTO users (email, email_lookup_hash, encryption_salt, password_hash) VALUES (?, ?, ?, ?) RETURNING id",
       )
-      .get("benchmark@example.test", "benchmark-salt", "benchmark-hash") as {
+      .get(
+        "benchmark@example.test",
+        "benchmark-lookup",
+        "benchmark-salt",
+        "benchmark-hash",
+      ) as {
       id: number;
     };
     const client = await clients.create(
-      {
+      normalizeClient({
         firstname: "Billing",
         lastname: "Performance",
         email: "billing-performance@example.test",
-      },
+      }),
       actor.id,
     );
-    const repository = new DrizzleBillingDocumentRepository(
+    const repository = new DrizzleOperationRepository(
       database.database,
       protector,
       clients,
     );
+    const workflow = operationWorkflow(repository);
     const operations = await Promise.all(
       Array.from({ length: 250 }, (_, index) =>
-        repository.createOperation({
+        workflow.open({
           ...makeInput(client.id, index),
           createQuote: true,
         }),
@@ -102,7 +111,13 @@ export async function createPerformanceContext(): Promise<PerformanceContext> {
     const firstOperation = operations[0];
     ok(firstOperation);
     const operationId = firstOperation.id;
-    return { database, repository, clientId: client.id, operationId };
+    return {
+      database,
+      repository,
+      workflow,
+      clientId: client.id,
+      operationId,
+    };
   } catch (error) {
     database.cleanup();
     throw error;
@@ -139,9 +154,9 @@ export async function measure(
     await runPrepareOffset(0);
     const sizes = context.database.sqlite
       .query(
-        `SELECT (SELECT COUNT(*) FROM billing_documents) AS documents,
-              (SELECT COUNT(*) FROM billing_quotes) AS quotes,
-              (SELECT COUNT(*) FROM billing_invoices) AS invoices`,
+        `SELECT (SELECT COUNT(*) FROM operations) AS documents,
+              (SELECT COUNT(*) FROM quotes) AS quotes,
+              (SELECT COUNT(*) FROM invoices) AS invoices`,
       )
       .get() as { documents: number; quotes: number; invoices: number };
     documents.push(sizes.documents);

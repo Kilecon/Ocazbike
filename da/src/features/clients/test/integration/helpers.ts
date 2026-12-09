@@ -1,19 +1,26 @@
 import { expect } from "bun:test";
 import { createApp } from "../../../../appFactory";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
-import type { Mailer } from "../../../../shared/mail/Mailer";
-import type { HtmlToPdfRenderer } from "../../../../shared/pdf/GotenbergPdfRenderer";
+import {
+  type Mailer,
+  unconfiguredMailer,
+} from "../../../../shared/mail/Mailer";
+import { GotenbergPdfRenderer } from "../../../../shared/pdf/GotenbergPdfRenderer";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
 import { createTestRequest } from "../../../../tests-helpers/testRequest";
-import { loadAuthConfig } from "../../../auth/config";
+import type { User } from "../../../auth/domain/model";
+import { BcryptPasswordHasher } from "../../../auth/infrastructure/BcryptPasswordHasher";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "../../../auth/infrastructure/DrizzleAuthRepositories";
-import { BcryptPasswordHasher } from "../../../auth/password";
-import type { User } from "../../../auth/types";
-import { DrizzleBillingEmailLog } from "../../../billing/email/DrizzleBillingEmailLog";
-import { DrizzleBillingDocumentRepository } from "../../../billing/infrastructure/DrizzleBillingDocumentRepository";
+import { BillingDocumentEmailService } from "../../../billing/application/BillingDocumentEmailService";
+import { OperationWorkflow } from "../../../billing/application/OperationWorkflow";
+import type { HtmlToPdfRenderer } from "../../../billing/application/ports";
+import { DrizzleDocumentEmailLog } from "../../../billing/infrastructure/DrizzleDocumentEmailLog";
+import { DrizzleOperationRepository } from "../../../billing/infrastructure/DrizzleOperationRepository";
+import { billingDocumentFormatter } from "../../../billing/presentation/billingDocumentFormatter";
 import { DrizzleClientRepository } from "../../infrastructure/DrizzleClientRepository";
 
 const config = loadAuthConfig({
@@ -34,10 +41,24 @@ export function createClientIntegrationFixture(
   const users = new DrizzleUserRepository(database.database, protector);
   const sessions = new DrizzleRefreshSessionRepository(database.database);
   const clients = new DrizzleClientRepository(database.database, protector);
-  const billingDocuments = new DrizzleBillingDocumentRepository(
+  const operationRepository = new DrizzleOperationRepository(
     database.database,
     protector,
     clients,
+  );
+  const emailLog = new DrizzleDocumentEmailLog(database.database);
+  const mailer = options.mailer ?? unconfiguredMailer;
+  const pdfRenderer =
+    options.pdfRenderer ?? new GotenbergPdfRenderer(undefined);
+  const documents = new BillingDocumentEmailService(
+    mailer,
+    emailLog,
+    billingDocumentFormatter(pdfRenderer),
+  );
+  const workflow = new OperationWorkflow(
+    operationRepository,
+    documents,
+    emailLog,
   );
   const passwords = new BcryptPasswordHasher(config.bcryptRounds);
   const app = createApp(config, {
@@ -45,10 +66,12 @@ export function createClientIntegrationFixture(
     sessions,
     passwords,
     clients,
-    billingDocuments,
-    billingEmails: new DrizzleBillingEmailLog(database.database),
-    mailer: options.mailer,
-    pdfRenderer: options.pdfRenderer,
+    billing: {
+      operations: operationRepository,
+      emailLog,
+      mailer,
+      pdfRenderer,
+    },
   });
   const request = createTestRequest(app, config.appId);
   let admin!: User;
@@ -59,7 +82,8 @@ export function createClientIntegrationFixture(
     database,
     users,
     clients,
-    billingDocuments,
+    operationRepository,
+    workflow,
     get admin() {
       return admin;
     },
@@ -71,8 +95,8 @@ export function createClientIntegrationFixture(
     },
     async reset() {
       database.sqlite.run(
-        `DELETE FROM billing_lines;
-         DELETE FROM billing_documents;
+        `DELETE FROM operation_lines;
+         DELETE FROM operations;
          DELETE FROM client_search_trigrams;
          DELETE FROM clients;
          DELETE FROM refresh_sessions;

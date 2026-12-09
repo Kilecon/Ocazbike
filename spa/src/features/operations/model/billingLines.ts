@@ -1,3 +1,4 @@
+import { formatCents, lineTotalCents } from "@ocazbike/billing-documents";
 import type { BillingLineInput } from "../api";
 import type { BillingOperationListItemDTO } from "../types";
 
@@ -10,20 +11,12 @@ export interface OperationLineForm {
   discount?: string;
 }
 
+/** Same exact calculation as the API, which stores the line total it computes. */
 export function amountForLine(
   line: Pick<OperationLineForm, "quantity" | "unitPrice" | "vatRate">,
 ): string {
-  const quantity = Number(line.quantity);
-  const unitPrice = Number(line.unitPrice);
-  const vatRate = Number(line.vatRate);
-  if (
-    !Number.isFinite(quantity) ||
-    !Number.isFinite(unitPrice) ||
-    !Number.isFinite(vatRate)
-  ) {
-    return "";
-  }
-  return (quantity * unitPrice * (1 + vatRate / 100)).toFixed(2);
+  const cents = lineTotalCents(line);
+  return cents === null ? "" : formatCents(cents);
 }
 
 export function discountForLine(

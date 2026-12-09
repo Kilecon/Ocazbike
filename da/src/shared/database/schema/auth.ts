@@ -12,10 +12,10 @@ export const users = sqliteTable(
   {
     id: integer("id").primaryKey({ autoIncrement: true }),
     email: text("email").notNull(),
-    emailLookupHash: text("email_lookup_hash"),
+    emailLookupHash: text("email_lookup_hash").notNull(),
     firstname: text("firstname").notNull().default(""),
     lastname: text("lastname").notNull().default(""),
-    encryptionSalt: text("encryption_salt").notNull().default(""),
+    encryptionSalt: text("encryption_salt").notNull(),
     passwordHash: text("password_hash").notNull(),
     role: text("role", { enum: ["Admin", "Subadmin"] })
       .notNull()

@@ -1,34 +1,42 @@
 import { beforeEach, describe, expect, it } from "bun:test";
 import { createApp } from "../../../../appFactory";
-import { iso8601ToUtcTimestamp } from "../../../../shared/date/iso8601";
+import { iso8601ToUtcTimestamp } from "../../../../kernel/iso8601";
+import { Money } from "../../../../kernel/Money";
+import { unconfiguredMailer } from "../../../../shared/mail/Mailer";
+import { GotenbergPdfRenderer } from "../../../../shared/pdf/GotenbergPdfRenderer";
 import { accessTokenFrom } from "../../../../tests-helpers/authCookies";
-import { loadAuthConfig } from "../../../auth/config";
 import type {
-  IRefreshSessionRepository,
+  PasswordHasher,
   RefreshSession,
-} from "../../../auth/IAuthRepositories";
-import type { PasswordHasher } from "../../../auth/password";
-import type { User } from "../../../auth/types";
+  RefreshSessionRepository,
+} from "../../../auth/application/ports";
+import type { User } from "../../../auth/domain/model";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
 import type {
-  BillingDocumentRecord,
-  BillingDocumentSnapshot,
-  BillingDocumentStatus,
-  BillingDocumentType,
-  BillingOperationPage,
-  BillingOperationRecord,
-  BillingPaymentMethod,
-  CreateBillingOperationInput,
-  IBillingDocumentRepository,
-} from "../../IBillingDocumentRepository";
+  OperationFilters,
+  OperationRepository,
+  OperationTransaction,
+} from "../../application/ports";
 import {
-  BILLING_COUNT_STATUSES,
-  BILLING_DOCUMENT_TYPES,
-  BillingWorkflowConflictError,
+  type DocumentSnapshot,
   emptyOperationCounts,
+  type OperationData,
+  type OperationPage,
+  type OperationRecord,
   toOperationListItem,
-} from "../../IBillingDocumentRepository";
+} from "../../application/views";
+import { type DocumentContent, documentTotal } from "../../domain/documents";
+import {
+  ACTIVE_OPERATION_STATUSES,
+  type InvoiceStatus,
+  OPERATION_TYPES,
+  type OperationStatus,
+  type PaymentMethod,
+  type QuoteStatus,
+} from "../../domain/vocabulary";
+import { InMemoryDocumentEmailLog } from "../fakes/InMemoryDocumentEmailLog";
 
-class MemorySessions implements IRefreshSessionRepository {
+class MemorySessions implements RefreshSessionRepository {
   create(_session: RefreshSession): Promise<void> {
     return Promise.resolve();
   }
@@ -42,6 +50,9 @@ class MemorySessions implements IRefreshSessionRepository {
     return Promise.resolve();
   }
   delete(_id: string): Promise<void> {
+    return Promise.resolve();
+  }
+  deleteAllForUser(_userId: number): Promise<void> {
     return Promise.resolve();
   }
   limitActiveSessions(): Promise<void> {
@@ -60,53 +71,164 @@ function setLastLoginAt(user: User, timestamp?: number): void {
   setUpdatedAt(user, timestampMs);
 }
 
-class MemoryBillingDocuments implements IBillingDocumentRepository {
-  readonly documents: BillingDocumentRecord[] = [];
+interface MemoryQuote {
+  content: DocumentContent;
+  status: QuoteStatus;
+  issuedAt: number;
+  statusChangedAt: number;
+}
+
+interface MemoryInvoice {
+  content: DocumentContent;
+  status: InvoiceStatus;
+  issuedAt: number;
+  paymentMethod: PaymentMethod | null;
+  paidAt: number | null;
+}
+
+/** Plain in-memory storage: every decision is left to the real workflow. */
+class MemoryOperations implements OperationRepository {
+  readonly operations: OperationData[] = [];
+  private quotes = new Map<number, MemoryQuote>();
+  private invoices = new Map<number, MemoryInvoice>();
+  private sequences = new Map<string, number>();
   private nextId = 1;
 
-  private create(input: CreateBillingOperationInput) {
-    const { clientId } = input;
-    if (clientId !== 42) return null;
-    const dateMs = iso8601ToUtcTimestamp(input.date);
-
-    const documentId = this.nextId++;
-    const document: BillingDocumentRecord = {
-      id: documentId,
-      clientId,
-      type: input.type,
-      date: dateMs,
-      comment: input.comment ?? null,
-      status: "in_progress",
-      serviceStartAt: input.serviceStartAt
-        ? iso8601ToUtcTimestamp(input.serviceStartAt)
-        : null,
-      serviceEndAt: input.serviceEndAt
-        ? iso8601ToUtcTimestamp(input.serviceEndAt)
-        : null,
-      paymentMethod: null,
-      paidAt: null,
-      lines: (input.lines ?? []).map((line, index) => ({
-        id: index + 1,
-        billingDocumentId: documentId,
-        description: line.description,
-        quantity: line.quantity,
-        unitPrice: line.unitPrice,
-        vatRate: line.vatRate,
-        discount: line.discount ?? "0",
-        total: line.total,
-      })),
-    };
-    this.documents.push(document);
-    return document;
+  transaction<T>(work: (operations: OperationTransaction) => T): T {
+    const backup = structuredClone({
+      operations: this.operations,
+      quotes: this.quotes,
+      invoices: this.invoices,
+      sequences: this.sequences,
+    });
+    try {
+      return work(this.storage);
+    } catch (error) {
+      this.operations.splice(0, this.operations.length, ...backup.operations);
+      this.quotes = backup.quotes;
+      this.invoices = backup.invoices;
+      this.sequences = backup.sequences;
+      throw error;
+    }
   }
+
+  private readonly storage: OperationTransaction = {
+    clientExists: (clientId) => clientId === 42,
+    insertOperation: (operation) => {
+      const id = this.nextId++;
+      this.operations.push({
+        id,
+        clientId: operation.clientId,
+        type: operation.type,
+        date: operation.date,
+        comment: operation.comment,
+        status: operation.status,
+        serviceStartAt: operation.serviceStartAt,
+        serviceEndAt: operation.serviceEndAt,
+        paymentMethod: null,
+        paidAt: null,
+        lines: operation.lines.map((line, index) => ({
+          ...line,
+          id: index + 1,
+          operationId: id,
+        })),
+      });
+      return id;
+    },
+    load: (id) => {
+      const document = this.operations.find((item) => item.id === id);
+      if (!document) return null;
+      const quote = this.quotes.get(id);
+      const invoice = this.invoices.get(id);
+      return {
+        quote: quote?.content ?? null,
+        state: {
+          id,
+          status: document.status as OperationStatus,
+          linesTotal: Money.sum(
+            document.lines.map(({ total }) => Money.parse(total)),
+          ),
+          quote: quote
+            ? {
+                status: quote.status,
+                statusChangedAt: quote.statusChangedAt,
+                total: documentTotal(quote.content),
+              }
+            : null,
+          invoice: invoice
+            ? {
+                status: invoice.status,
+                issuedAt: invoice.issuedAt,
+                total: documentTotal(invoice.content),
+                paymentMethod: invoice.paymentMethod,
+                paidAt: invoice.paidAt,
+              }
+            : null,
+        },
+      };
+    },
+    subject: (id) => {
+      const operation = this.asOperation(this.find(id));
+      return {
+        operationId: id,
+        type: operation.type,
+        date: operation.date,
+        serviceStartAt: operation.serviceStartAt,
+        serviceEndAt: operation.serviceEndAt,
+        comment: operation.comment,
+        client: operation.client,
+        lines: operation.lines.map(
+          ({ id: _id, operationId: _documentId, ...line }) => line,
+        ),
+      };
+    },
+    nextSequence: (kind, year) => {
+      const next = (this.sequences.get(`${kind}:${year}`) ?? 0) + 1;
+      this.sequences.set(`${kind}:${year}`, next);
+      return next;
+    },
+    insertDocument: (id, content, issuedAt, quoteStatus = "pending") => {
+      if (content.documentKind === "quote") {
+        this.quotes.set(id, {
+          content,
+          status: quoteStatus,
+          issuedAt,
+          statusChangedAt: issuedAt,
+        });
+      } else {
+        this.invoices.set(id, {
+          content,
+          status: "unpaid",
+          issuedAt,
+          paymentMethod: null,
+          paidAt: null,
+        });
+      }
+    },
+    save: (_before, after) => {
+      const quote = this.quotes.get(after.id);
+      if (quote && after.quote) {
+        quote.status = after.quote.status;
+        quote.statusChangedAt = after.quote.statusChangedAt;
+      }
+      const invoice = this.invoices.get(after.id);
+      if (invoice && after.invoice) {
+        invoice.status = after.invoice.status;
+        invoice.paymentMethod = after.invoice.paymentMethod;
+        invoice.paidAt = after.invoice.paidAt;
+      }
+      const document = this.find(after.id);
+      document.status = after.status;
+      document.paymentMethod = after.invoice?.paymentMethod ?? null;
+      document.paidAt = after.invoice?.paidAt ?? null;
+    },
+  };
 
   async countOperations() {
     const counts = emptyOperationCounts();
-    for (const document of this.documents) {
-      const type = BILLING_DOCUMENT_TYPES.find(
-        (value) => value === document.type,
-      );
-      const status = BILLING_COUNT_STATUSES.find(
+    for (const document of this.operations) {
+      const type = OPERATION_TYPES.find((value) => value === document.type);
+      const status = ACTIVE_OPERATION_STATUSES.find(
         (value) => value === document.status,
       );
       if (type && status) counts[type][status] += 1;
@@ -114,171 +236,66 @@ class MemoryBillingDocuments implements IBillingDocumentRepository {
     return counts;
   }
 
-  async listOperations(input: {
-    clientId?: number;
-    type?: BillingDocumentType;
-    statuses?: BillingDocumentStatus[];
-    search?: string;
-    page: number;
-    limit: number;
-  }): Promise<BillingOperationPage> {
-    const filtered = this.documents.filter(
-      (document) =>
-        (!input.clientId || document.clientId === input.clientId) &&
-        (!input.type || document.type === input.type) &&
-        (!input.statuses?.length ||
-          input.statuses.some((status) => status === document.status)) &&
-        (!input.search ||
-          `${this.asOperation(document).client.firstname} ${this.asOperation(document).client.lastname} ${this.asOperation(document).client.email}`
-            .toLowerCase()
-            .includes(input.search.toLowerCase())),
-    );
+  async listOperations(input: OperationFilters): Promise<OperationPage> {
+    const filtered = this.operations
+      .map((document) => this.asOperation(document))
+      .filter(
+        (operation) =>
+          (!input.clientId || operation.clientId === input.clientId) &&
+          (!input.type || operation.type === input.type) &&
+          (!input.statuses?.length ||
+            input.statuses.some((status) => status === operation.status)) &&
+          (!input.search ||
+            `${operation.client.firstname} ${operation.client.lastname} ${operation.client.email}`
+              .toLowerCase()
+              .includes(input.search.toLowerCase())),
+      );
     const offset = (input.page - 1) * input.limit;
     return {
       operations: filtered
         .slice(offset, offset + input.limit)
-        .map((document) => toOperationListItem(this.asOperation(document))),
+        .map((operation) => toOperationListItem(operation)),
       page: input.page,
       limit: input.limit,
       total: filtered.length,
     };
   }
 
-  async getOperation(id: number): Promise<BillingOperationRecord | null> {
-    const document = this.documents.find((item) => item.id === id);
+  async getOperation(id: number): Promise<OperationRecord | null> {
+    const document = this.operations.find((item) => item.id === id);
     return document ? this.asOperation(document) : null;
   }
 
-  async createOperation(input: CreateBillingOperationInput) {
-    const document = this.create(input);
-    if (!document) return null;
-    if (input.createQuote) {
-      if (document.lines.length === 0) {
-        throw new BillingWorkflowConflictError(
-          "At least one billing line is required before submitting a quote",
-        );
-      }
-      (document as BillingOperationRecord).snapshots = [
-        this.createMemorySnapshot(document, "quote", "pending"),
-      ];
-      document.status = "pending";
-      if (
-        document.lines.reduce(
-          (sum, line) => sum + Math.round(Number(line.total) * 100),
-          0,
-        ) === 0
-      ) {
-        return this.acceptQuote(document.id);
-      }
-    }
-    return this.asOperation(document);
+  private find(id: number): OperationData {
+    const document = this.operations.find((item) => item.id === id);
+    if (!document) throw new Error(`Operation ${id} is missing`);
+    return document;
   }
 
-  async acceptQuote(id: number) {
-    const operation = await this.transition(id, ["pending"], "in_progress");
-    const quote = operation?.snapshots.find(({ kind }) => kind === "quote");
+  private asOperation(document: OperationData): OperationRecord {
+    const quote = this.quotes.get(document.id);
+    const invoice = this.invoices.get(document.id);
+    const snapshots: DocumentSnapshot[] = [];
     if (quote) {
-      quote.status = "accepted";
-      quote.updatedAt = Math.max(Date.now(), quote.updatedAt + 1);
+      snapshots.push({
+        kind: "quote",
+        status: quote.status,
+        payload: quote.content,
+        createdAt: quote.issuedAt,
+        updatedAt: quote.statusChangedAt,
+      });
     }
-    return operation;
-  }
-
-  async rejectQuote(id: number) {
-    const operation = await this.transition(id, ["pending"], "cancelled");
-    const quote = operation?.snapshots.find(({ kind }) => kind === "quote");
-    if (quote) {
-      quote.status = "rejected";
-      quote.updatedAt = Math.max(Date.now(), quote.updatedAt + 1);
+    if (invoice) {
+      snapshots.push({
+        kind: "invoice",
+        status: invoice.status,
+        payload: invoice.content,
+        createdAt: invoice.issuedAt,
+        updatedAt: invoice.paidAt ?? invoice.issuedAt,
+        paymentMethod: invoice.paymentMethod,
+        paidAt: invoice.paidAt,
+      });
     }
-    return operation;
-  }
-
-  async completeOperation(id: number) {
-    const operation = await this.transition(
-      id,
-      ["in_progress", "completed"],
-      "payment_pending",
-      "invoice",
-    );
-    if (
-      operation &&
-      operation.lines.reduce(
-        (sum, line) => sum + Math.round(Number(line.total) * 100),
-        0,
-      ) === 0
-    ) {
-      return this.payOperation(id, "free");
-    }
-    return operation;
-  }
-
-  async payOperation(id: number, method: BillingPaymentMethod) {
-    const document = this.documents.find((item) => item.id === id);
-    if (!document) return null;
-    this.assertStatus(document, ["completed", "payment_pending"]);
-    const quote = (await this.getOperation(id))?.snapshots.find(
-      ({ kind }) => kind === "quote",
-    );
-    if (quote && quote.status !== "accepted") {
-      throw new BillingWorkflowConflictError("An accepted quote is required");
-    }
-    const existing = document as BillingOperationRecord;
-    let invoice = existing.snapshots?.find(({ kind }) => kind === "invoice");
-    if (!invoice) {
-      invoice = this.createMemorySnapshot(document, "invoice", "unpaid");
-      existing.snapshots = [...(existing.snapshots ?? []), invoice];
-    }
-    invoice.status = "paid";
-    invoice.paymentMethod = method;
-    invoice.paidAt = Date.now();
-    invoice.updatedAt = invoice.paidAt;
-    document.status = "paid";
-    document.paymentMethod = method;
-    document.paidAt = Date.now();
-    return this.asOperation(document);
-  }
-
-  private async transition(
-    id: number,
-    allowed: string[],
-    next: string,
-    snapshot?: "invoice",
-  ) {
-    const document = this.documents.find((item) => item.id === id);
-    if (!document) return null;
-    this.assertStatus(document, allowed);
-    if (snapshot === "invoice") {
-      const quote = (await this.getOperation(id))?.snapshots.find(
-        ({ kind }) => kind === "quote",
-      );
-      if (quote && quote.status !== "accepted") {
-        throw new BillingWorkflowConflictError(
-          "An accepted quote is required before invoicing",
-        );
-      }
-      const snapshots = (document as BillingOperationRecord).snapshots ?? [];
-      if (!snapshots.some(({ kind }) => kind === "invoice")) {
-        (document as BillingOperationRecord).snapshots = [
-          ...snapshots,
-          this.createMemorySnapshot(document, "invoice", "unpaid"),
-        ];
-      }
-    }
-    document.status = next;
-    return this.asOperation(document);
-  }
-
-  private assertStatus(document: BillingDocumentRecord, allowed: string[]) {
-    if (!allowed.includes(document.status)) {
-      throw new BillingWorkflowConflictError("Invalid billing transition");
-    }
-  }
-
-  private asOperation(document: BillingDocumentRecord): BillingOperationRecord {
-    const snapshots =
-      (document as BillingOperationRecord).snapshots ??
-      ([] as BillingDocumentSnapshot[]);
     return {
       ...document,
       client: {
@@ -294,29 +311,6 @@ class MemoryBillingDocuments implements IBillingDocumentRepository {
         siret: null,
       },
       snapshots,
-    };
-  }
-
-  private createMemorySnapshot(
-    document: BillingDocumentRecord,
-    kind: "quote" | "invoice",
-    status: string,
-  ): BillingDocumentSnapshot {
-    const timestamp = Date.now();
-    return {
-      kind,
-      status,
-      createdAt: timestamp,
-      updatedAt: timestamp,
-      payload: {
-        documentNumber: `${kind === "quote" ? "DEV" : "FAC"}${document.id}`,
-        documentKind: kind,
-        ...(kind === "quote"
-          ? { validUntil: timestamp + 30 * 24 * 60 * 60 * 1000 }
-          : {}),
-        lines: document.lines,
-      },
-      ...(kind === "invoice" ? { paymentMethod: null, paidAt: null } : {}),
     };
   }
 }
@@ -349,7 +343,8 @@ const regularUser: User = {
   email: "billing-user@example.com",
   role: "Subadmin",
 };
-const billingDocuments = new MemoryBillingDocuments();
+const memoryOperations = new MemoryOperations();
+const emailLog = new InMemoryDocumentEmailLog();
 const app = createApp(config, {
   users: {
     async findByEmail(email) {
@@ -361,13 +356,13 @@ const app = createApp(config, {
     async create(createdUser) {
       return { ...createdUser, id: 3 };
     },
-    async updatePassword(id, passwordHash, timestamp) {
+    async updatePassword(id, passwordHash, timestamp, mustChange = false) {
       const user = [admin, regularUser].find(
         (candidate) => candidate.id === id,
       );
       if (user) {
         user.passwordHash = passwordHash;
-        user.mustChangePassword = false;
+        user.mustChangePassword = mustChange;
         setUpdatedAt(user, timestamp);
       }
     },
@@ -418,7 +413,12 @@ const app = createApp(config, {
   },
   sessions: new MemorySessions(),
   passwords,
-  billingDocuments,
+  billing: {
+    operations: memoryOperations,
+    emailLog,
+    mailer: unconfiguredMailer,
+    pdfRenderer: new GotenbergPdfRenderer(undefined),
+  },
 });
 
 const baseHeaders = {
@@ -438,7 +438,7 @@ async function accessToken(email: string): Promise<string> {
 }
 
 beforeEach(() => {
-  billingDocuments.documents.length = 0;
+  memoryOperations.operations.length = 0;
 });
 
 describe("billing document HTTP contract", () => {
@@ -525,7 +525,7 @@ describe("billing document HTTP contract", () => {
       Cookie: `access_token=${await accessToken(admin.email)}`,
     });
     expect(response.status).toBe(400);
-    expect(billingDocuments.documents).toHaveLength(0);
+    expect(memoryOperations.operations).toHaveLength(0);
   });
 
   it.each([
@@ -548,7 +548,7 @@ describe("billing document HTTP contract", () => {
       { ...input, ...fields },
     );
     expect(response.status).toBe(400);
-    expect(billingDocuments.documents).toHaveLength(0);
+    expect(memoryOperations.operations).toHaveLength(0);
   });
 
   it.each([
@@ -569,7 +569,7 @@ describe("billing document HTTP contract", () => {
       );
       expect(response.status).toBe(400);
       expect((await response.json()).code).toBe(code);
-      expect(billingDocuments.documents).toHaveLength(0);
+      expect(memoryOperations.operations).toHaveLength(0);
     },
   );
 
@@ -619,12 +619,12 @@ describe("billing document HTTP contract", () => {
       method: "bitcoin",
     });
     expect(response.status).toBe(400);
-    expect((await billingDocuments.getOperation(id))?.status).toBe(
+    expect((await memoryOperations.getOperation(id))?.status).toBe(
       "in_progress",
     );
   });
 
-  it.each(BILLING_DOCUMENT_TYPES)(
+  it.each(OPERATION_TYPES)(
     "exposes the quote workflow for %s to subadmins",
     async (type) => {
       const headers = {
@@ -687,7 +687,7 @@ describe("billing document HTTP contract", () => {
         Cookie: `access_token=${await accessToken(admin.email)}`,
       };
       expect((await request(path, headers, method, body)).status).toBe(404);
-      expect(billingDocuments.documents).toHaveLength(0);
+      expect(memoryOperations.operations).toHaveLength(0);
     },
   );
 

@@ -1,89 +1,126 @@
 import { describe, expect, it } from "bun:test";
-import { readAuthUserId, requireAdmin, requireAuth } from "../../authorization";
-import {
-  AuthenticationError,
-  ForbiddenRoleError,
-  InvalidAuthTokenError,
-  PasswordChangeRequiredError,
-} from "../../errors";
+import { Elysia } from "elysia";
+import { httpErrors } from "../../../../shared/http/errors";
+import { can } from "../../domain/permissions";
+import { accessControl } from "../../routes/authorization";
 import { createAuthFixture, makeUser } from "./helpers";
 
-const requestWithCookie = (cookie?: string) =>
-  new Request("http://localhost", {
-    headers: cookie ? { Cookie: cookie } : {},
+function protectedApp(fixture: ReturnType<typeof createAuthFixture>) {
+  const actor = ({ actor }: { actor: { id: number; role: string } }) => ({
+    id: actor.id,
+    role: actor.role,
   });
+  return new Elysia()
+    .use(httpErrors)
+    .use(accessControl(fixture.service))
+    .get("/signed-in", actor, { access: "signed-in" })
+    .get("/own-account", actor, { access: "own-account" })
+    .get("/team", actor, { access: "team.manage" })
+    .get("/operations", actor, { access: "operations.manage" });
+}
 
-const requestFor = (token: string) =>
-  requestWithCookie(`other=1; access_token=${token}`);
+async function call(
+  app: ReturnType<typeof protectedApp>,
+  path: string,
+  headers: Record<string, string> = {},
+) {
+  const response = await app.handle(
+    new Request(`http://localhost${path}`, { headers }),
+  );
+  return { status: response.status, body: await response.json() };
+}
 
-describe("auth authorization helpers", () => {
+const withToken = (token: string) => ({
+  Cookie: `other=1; access_token=${token}`,
+});
+
+describe("access control", () => {
   it("requires a non-empty access-token cookie", async () => {
-    const { jwt, users } = createAuthFixture();
-    const guard = requireAuth(jwt, users);
-    await expect(
-      guard({ request: requestWithCookie() }),
-    ).rejects.toBeInstanceOf(AuthenticationError);
-    await expect(
-      guard({ request: requestWithCookie("access_token=") }),
-    ).rejects.toBeInstanceOf(AuthenticationError);
-    const bearerOnly = new Request("http://localhost", {
-      headers: {
-        Authorization: `Bearer ${await jwt.signAccessToken(1, 60)}`,
-      },
-    });
-    await expect(guard({ request: bearerOnly })).rejects.toBeInstanceOf(
-      AuthenticationError,
-    );
+    const fixture = createAuthFixture();
+    const app = protectedApp(fixture);
+    const bearer = await fixture.jwt.signAccessToken(1, 60);
+    for (const headers of <Record<string, string>[]>[
+      {},
+      { Cookie: "access_token=" },
+      { Authorization: `Bearer ${bearer}` },
+    ]) {
+      expect(await call(app, "/signed-in", headers)).toMatchObject({
+        status: 401,
+        body: { code: "UNAUTHORIZED" },
+      });
+    }
   });
 
   it("rejects invalid, missing-user, inactive-user, and password-change tokens", async () => {
     const fixture = createAuthFixture();
-    const guard = requireAuth(fixture.jwt, fixture.users);
+    const app = protectedApp(fixture);
+    const invalid = { status: 401, body: { code: "INVALID_AUTH_TOKEN" } };
 
-    await expect(
-      guard({ request: requestFor("invalid") }),
-    ).rejects.toBeInstanceOf(InvalidAuthTokenError);
-    const absentUserToken = await fixture.jwt.signAccessToken(99, 60);
-    await expect(
-      guard({ request: requestFor(absentUserToken) }),
-    ).rejects.toBeInstanceOf(InvalidAuthTokenError);
-
+    expect(await call(app, "/signed-in", withToken("invalid"))).toMatchObject(
+      invalid,
+    );
+    const absentUser = await fixture.jwt.signAccessToken(99, 60);
+    expect(await call(app, "/signed-in", withToken(absentUser))).toMatchObject(
+      invalid,
+    );
     fixture.userRecords.set(1, makeUser({ isActive: false }));
-    await expect(
-      guard({ request: requestFor(await fixture.jwt.signAccessToken(1, 60)) }),
-    ).rejects.toBeInstanceOf(InvalidAuthTokenError);
+    const inactive = await fixture.jwt.signAccessToken(1, 60);
+    expect(await call(app, "/signed-in", withToken(inactive))).toMatchObject(
+      invalid,
+    );
 
     fixture.userRecords.set(1, makeUser({ mustChangePassword: true }));
-    const initialPasswordToken = await fixture.jwt.signAccessToken(1, 60);
-    await expect(
-      guard({ request: requestFor(initialPasswordToken) }),
-    ).rejects.toBeInstanceOf(PasswordChangeRequiredError);
-    await expect(
-      requireAuth(fixture.jwt, fixture.users, {
-        allowPasswordChangeRequired: true,
-      })({ request: requestFor(initialPasswordToken) }),
-    ).resolves.toBeUndefined();
+    const initial = withToken(await fixture.jwt.signAccessToken(1, 60));
+    expect(await call(app, "/signed-in", initial)).toMatchObject({
+      status: 403,
+      body: { code: "PASSWORD_CHANGE_REQUIRED" },
+    });
+    expect(await call(app, "/own-account", initial)).toMatchObject({
+      status: 200,
+      body: { id: 1 },
+    });
   });
 
-  it("requires the Admin role and exposes the verified user id once per request", async () => {
+  it("gives the verified user to routes their role allows", async () => {
     const fixture = createAuthFixture();
-    const request = requestFor(await fixture.jwt.signAccessToken(1, 60));
-    expect(() => readAuthUserId(request)).toThrow(AuthenticationError);
-
-    await expect(
-      requireAdmin(fixture.jwt, fixture.users)({ request }),
-    ).resolves.toBeUndefined();
-    expect(readAuthUserId(request)).toBe(1);
-    expect(fixture.users.findById).toHaveBeenCalledTimes(1);
+    const app = protectedApp(fixture);
+    const headers = withToken(await fixture.jwt.signAccessToken(1, 60));
+    expect(await call(app, "/team", headers)).toMatchObject({
+      status: 200,
+      body: { id: 1, role: "Admin" },
+    });
 
     fixture.userRecords.set(1, makeUser({ role: "Subadmin" }));
-    await expect(
-      requireAdmin(
-        fixture.jwt,
-        fixture.users,
-      )({
-        request: requestFor(await fixture.jwt.signAccessToken(1, 60)),
-      }),
-    ).rejects.toBeInstanceOf(ForbiddenRoleError);
+    expect(await call(app, "/team", headers)).toMatchObject({
+      status: 403,
+      body: { code: "FORBIDDEN" },
+    });
+    expect(await call(app, "/operations", headers)).toMatchObject({
+      status: 200,
+      body: { role: "Subadmin" },
+    });
+  });
+
+  it("lets every account run the shop and keeps administration to admins", () => {
+    const everyone = [
+      "operations.manage",
+      "clients.consult",
+      "clients.register",
+    ] as const;
+    const adminOnly = [
+      "clients.edit",
+      "store.manage",
+      "support.manage",
+      "team.manage",
+    ] as const;
+    for (const permission of [...everyone, ...adminOnly]) {
+      expect(can("Admin", permission)).toBe(true);
+    }
+    for (const permission of everyone) {
+      expect(can("Subadmin", permission)).toBe(true);
+    }
+    for (const permission of adminOnly) {
+      expect(can("Subadmin", permission)).toBe(false);
+    }
   });
 });

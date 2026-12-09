@@ -6,7 +6,7 @@ import {
   REFRESH_COOKIE_NAME,
   readCookie,
   refreshCookie,
-} from "../../cookies";
+} from "../../routes/cookies";
 
 describe("auth cookie helpers", () => {
   it("sets the access cookie for the whole API with security attributes", () => {

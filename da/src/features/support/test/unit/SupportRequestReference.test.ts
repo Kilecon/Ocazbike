@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { formatSupportReference } from "../../ISupportRequestRepository";
+import { formatSupportReference } from "../../domain/supportRequest";
 
 describe("formatSupportReference", () => {
   it("formats daily incremental identifiers and grows beyond three digits", () => {

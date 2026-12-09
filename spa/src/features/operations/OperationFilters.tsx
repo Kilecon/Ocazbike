@@ -8,7 +8,6 @@ export const OPERATION_FILTER_STATUSES: BillingDocumentStatus[] = [
   "payment_pending",
   "paid",
   "cancelled",
-  "completed",
 ];
 export const OPERATION_TAB_STATUSES = [
   "pending",

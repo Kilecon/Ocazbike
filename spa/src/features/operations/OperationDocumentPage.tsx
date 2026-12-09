@@ -1,9 +1,11 @@
+import {
+  documentDataFromSnapshot,
+  renderDocumentTemplateFromData,
+} from "@ocazbike/billing-documents";
 import { useQuery } from "@tanstack/react-query";
 import { Printer } from "lucide-react";
 import { useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
-import { renderDocumentTemplateFromData } from "@/features/billing-documents/render";
-import { documentDataFromSnapshot } from "@/features/billing-documents/snapshot";
 import { storeInformationQuery } from "@/features/store-information/queries";
 import { useAdminToast } from "@/shared/ui/AdminToast";
 import { Button } from "@/shared/ui/Button";

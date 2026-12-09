@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import { EMPTY_STORE_INFORMATION } from "../../model";
+import { EMPTY_STORE_INFORMATION } from "../../domain/storeInformation";
 import { createHarness } from "./helpers";
 
 const information = {

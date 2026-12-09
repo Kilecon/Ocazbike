@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
 import { accessTokenFrom } from "../../../../tests-helpers/authCookies";
-import type { User } from "../../types";
+import type { User } from "../../domain/model";
 import {
   type AuthIntegrationFixture,
   registerAuthIntegrationFixture,

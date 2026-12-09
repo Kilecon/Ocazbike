@@ -1,6 +1,6 @@
 import { describe, expect, it } from "bun:test";
-import { TooManyAttemptsError } from "../../errors";
-import { LoginRateLimiter } from "../../loginRateLimiter";
+import { LoginRateLimiter } from "../../application/loginRateLimiter";
+import { TooManyAttemptsError } from "../../domain/errors";
 
 describe("LoginRateLimiter", () => {
   it("allows attempts until the configured failure threshold", () => {

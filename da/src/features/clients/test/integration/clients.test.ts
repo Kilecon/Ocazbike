@@ -6,8 +6,9 @@ import {
   expect,
   it,
 } from "bun:test";
-import { billingDocuments as billingDocumentsSchema } from "../../../../shared/database/schema/billing";
+import { operations as operationsTable } from "../../../../shared/database/schema/operations";
 import { accessTokenFrom } from "../../../../tests-helpers/authCookies";
+import { normalizeClient } from "../../domain/client";
 import {
   type ClientIntegrationFixture,
   createClientIntegrationFixture,
@@ -53,22 +54,25 @@ describe("clients HTTP integration", () => {
       addressComplement: "Bâtiment A",
       identityCardNumber: "ID-123",
       privatenote: "Sensitive note",
-      modifiedByUserId: fixture.admin.id,
       createdAtMs: expect.any(Number),
       lastModificationMs: expect.any(Number),
     });
+    expect(createdBody).not.toHaveProperty("modifiedByUserId");
     const clientId = createdBody.id as number;
+    expect((await fixture.clients.getById(clientId))?.modifiedByUserId).toBe(
+      fixture.admin.id,
+    );
 
     const stored = fixture.database.sqlite
       .query(
-        "SELECT firstname, email, address_complement, identity_card_number, privatenote, encryption_salt FROM clients WHERE id = ?",
+        "SELECT firstname, email, address_complement, identity_card_number, private_note, encryption_salt FROM clients WHERE id = ?",
       )
       .get(clientId) as Record<string, string | null>;
     expect(stored.firstname).not.toContain("Ada");
     expect(stored.email).not.toContain("ada@example.com");
     expect(stored.address_complement).not.toContain("Bâtiment A");
     expect(stored.identity_card_number).not.toContain("ID-123");
-    expect(stored.privatenote).not.toContain("Sensitive note");
+    expect(stored.private_note).not.toContain("Sensitive note");
     expect(stored.encryption_salt).toBeTruthy();
 
     const list = await fixture.request("/clients", {
@@ -153,27 +157,43 @@ describe("clients HTTP integration", () => {
   it("searches full names in both orders using existing indexes and paginates exact matches", async () => {
     const token = await authorization();
     const zoe = await fixture.clients.create(
-      { firstname: "Zoé", lastname: "Martin", email: "zoe@example.com" },
+      normalizeClient({
+        firstname: "Zoé",
+        lastname: "Martin",
+        email: "zoe@example.com",
+      }),
       fixture.admin.id,
     );
     const duplicate = await fixture.clients.create(
-      { firstname: "Zoé", lastname: "Martin", email: "other@example.com" },
+      normalizeClient({
+        firstname: "Zoé",
+        lastname: "Martin",
+        email: "other@example.com",
+      }),
       fixture.admin.id,
     );
     await fixture.clients.create(
-      { firstname: "Zoé", lastname: "Dupont", email: "martin@example.com" },
+      normalizeClient({
+        firstname: "Zoé",
+        lastname: "Dupont",
+        email: "martin@example.com",
+      }),
       fixture.admin.id,
     );
     const compound = await fixture.clients.create(
-      {
+      normalizeClient({
         firstname: "Jean-Pierre",
         lastname: "Le Guen",
         email: "jean@example.com",
-      },
+      }),
       fixture.admin.id,
     );
     const short = await fixture.clients.create(
-      { firstname: "Al", lastname: "Li", email: "al@example.com" },
+      normalizeClient({
+        firstname: "Al",
+        lastname: "Lin",
+        email: "al@example.com",
+      }),
       fixture.admin.id,
     );
 
@@ -183,8 +203,8 @@ describe("clients HTTP integration", () => {
       ["  ZOE   MARTIN  ", [zoe.id, duplicate.id]],
       ["Jean-Pierre Le Guen", [compound.id]],
       ["le guen jean-pierre", [compound.id]],
-      ["Al Li", [short.id]],
-      ["Li Al", [short.id]],
+      ["Al Lin", [short.id]],
+      ["Lin Al", [short.id]],
     ] as const) {
       const response = await fixture.request(
         `/clients?search=${encodeURIComponent(search)}`,
@@ -214,9 +234,24 @@ describe("clients HTTP integration", () => {
     }
     expect(new Set(pageIds).size).toBe(2);
 
+    for (const search of ["Al Li", "al", " - "]) {
+      const response = await fixture.request(
+        `/clients?search=${encodeURIComponent(search)}`,
+        { headers: { Cookie: token } },
+      );
+      expect(response.status).toBe(422);
+      expect(await response.json()).toMatchObject({
+        code: "CLIENT_SEARCH_TOO_SHORT",
+      });
+    }
+
     await fixture.clients.update(
       zoe.id,
-      { firstname: "Élise", lastname: "Durand", email: "zoe@example.com" },
+      normalizeClient({
+        firstname: "Élise",
+        lastname: "Durand",
+        email: "zoe@example.com",
+      }),
       fixture.admin.id,
     );
     for (const [search, id] of [
@@ -235,18 +270,18 @@ describe("clients HTTP integration", () => {
     }
   });
 
-  it("keeps billing documents separate from client details", async () => {
+  it("keeps operations separate from client details", async () => {
     const token = await authorization();
     const created = await fixture.clients.create(
-      {
+      normalizeClient({
         firstname: "Grace",
         lastname: "Hopper",
         email: "grace@example.com",
-      },
+      }),
       fixture.admin.id,
     );
     const [document] = await fixture.database.database
-      .insert(billingDocumentsSchema)
+      .insert(operationsTable)
       .values({
         clientId: created.id,
         type: "repair",

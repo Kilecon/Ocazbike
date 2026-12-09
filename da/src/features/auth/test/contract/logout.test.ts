@@ -27,13 +27,30 @@ describe("POST /auth/logout", () => {
     );
   });
 
-  it("requires authentication to log out", async () => {
-    const { request } = createHarness();
+  it("logs out with the refresh cookie alone, once the access token expired", async () => {
+    const { login, request } = createHarness();
+    const cookie = cookieValue((await login()).headers.get("set-cookie"));
+    const response = await request("/auth/logout", {
+      method: "POST",
+      headers: { Cookie: cookie },
+    });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
     await expectError(
-      await request("/auth/logout", { method: "POST" }),
+      await request("/auth/refresh", {
+        method: "POST",
+        headers: { Cookie: cookie },
+      }),
       401,
-      "UNAUTHORIZED",
-      "Not authenticated",
+      "INVALID_AUTH_TOKEN",
+      "Invalid token",
     );
+  });
+
+  it("clears the cookies even without any session", async () => {
+    const { request } = createHarness();
+    const response = await request("/auth/logout", { method: "POST" });
+    expect(response.status).toBe(204);
+    expect(response.headers.get("set-cookie")).toContain("Max-Age=0");
   });
 });

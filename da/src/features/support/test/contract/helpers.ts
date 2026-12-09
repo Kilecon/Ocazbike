@@ -6,15 +6,17 @@ import {
   makeContractUser,
 } from "../../../../tests-helpers/inMemoryAuthRepositories";
 import { createTestRequest } from "../../../../tests-helpers/testRequest";
-import { loadAuthConfig } from "../../../auth/config";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
 import type {
-  CreateSupportRequestInput,
-  ISupportRequestRepository,
   NotificationClaimResult,
   SupportNotifier,
   SupportRequestPage,
+  SupportRequestRepository,
+} from "../../application/ports";
+import type {
+  CreateSupportRequestInput,
   SupportRequestRecord,
-} from "../../ISupportRequestRepository";
+} from "../../domain/supportRequest";
 
 const config = loadAuthConfig({
   JWT_SECRET: "support-contract-test-secret-0123456789", // NOSONAR -- test-only JWT secret
@@ -22,7 +24,7 @@ const config = loadAuthConfig({
   BCRYPT_ROUNDS: "4",
 });
 
-class ContractSupportRequests implements ISupportRequestRepository {
+class ContractSupportRequests implements SupportRequestRepository {
   readonly values: SupportRequestRecord[] = [];
 
   async create(input: CreateSupportRequestInput) {
@@ -78,6 +80,13 @@ class ContractSupportRequests implements ISupportRequestRepository {
       request.discordNotifiedAt = notifiedAt.toISOString();
       request.status = "pending";
     }
+    return request;
+  }
+
+  async setStatus(id: number, status: "pending" | "closed") {
+    const request = this.values.find((value) => value.id === id);
+    if (!request) return null;
+    request.status = status;
     return request;
   }
 
@@ -142,8 +151,7 @@ export function createHarness() {
       hash: async (value) => value,
       compare: async (value, hash) => value === hash,
     },
-    supportRequests,
-    supportNotifier: notifier,
+    support: { requests: supportRequests, notifier },
   });
 
   const request = createTestRequest(app, config.appId);

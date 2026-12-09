@@ -2,10 +2,6 @@ services:
 # use reverse proxy of the vps  to redirect on front, front to api
   api:
     image: ${RELEASE_API_IMAGE:-ocazbike-api:release}
-    build:
-      context: ../da
-      additional_contexts:
-        document-templates: ../spa
     restart: unless-stopped
     init: true
     #pids_limit: 100
@@ -22,6 +18,12 @@ services:
 
     environment:
       BOOTSTRAP_ADMIN_PASSWORD_FILE: /run/secrets/bootstrap_admin_password
+      BOOTSTRAP_ADMIN_EMAIL: ${BOOTSTRAP_ADMIN_EMAIL:-admin@example.com}
+      # The VPS reverse proxy reaches the API through Docker networks: the
+      # client address is read from X-Forwarded-For when sent from these ranges.
+      TRUSTED_PROXIES: ${TRUSTED_PROXIES:-10.0.0.0/8,172.16.0.0/12,192.168.0.0/16}
+      REQUEST_RATE_LIMIT_MAX_REQUESTS: ${REQUEST_RATE_LIMIT_MAX_REQUESTS:-1200}
+      REQUEST_RATE_LIMIT_WINDOW_MS: ${REQUEST_RATE_LIMIT_WINDOW_MS:-900000}
       OTEL_SERVICE_NAME: elysia-api
       OTEL_EXPORTER_OTLP_ENDPOINT: http://otel-collector:4318
       LOG_LEVEL: info
@@ -39,15 +41,17 @@ services:
       CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3111}
       COOKIE_SECURE: ${COOKIE_SECURE:-true}
       STORE_INFORMATION_INITIAL_DATA_FILE: /run/secrets/store_information_initial_data
-      # Same as production Gmail (implicit TLS + password file); only
-      # Mailpit's self-signed certificate is not verified.
-      SMTP_HOST: mailpit
-      SMTP_PORT: "1025"
+      # Mailpit by default, configured like production Gmail (implicit TLS +
+      # password file); only Mailpit's self-signed certificate is not verified.
+      # For real delivery, set SMTP_HOST=smtp.gmail.com, SMTP_PORT=465,
+      # SMTP_TLS_REJECT_UNAUTHORIZED=true, SMTP_USER and SMTP_FROM.
+      SMTP_HOST: ${SMTP_HOST:-mailpit}
+      SMTP_PORT: ${SMTP_PORT:-1025}
       SMTP_SECURE: "true"
-      SMTP_TLS_REJECT_UNAUTHORIZED: "false"
-      SMTP_USER: ocazbike
+      SMTP_TLS_REJECT_UNAUTHORIZED: ${SMTP_TLS_REJECT_UNAUTHORIZED:-false}
+      SMTP_USER: ${SMTP_USER:-ocazbike}
       SMTP_PASSWORD_FILE: /run/secrets/smtp_password
-      SMTP_FROM: Ocazbike <noreply@ocazbike.local>
+      SMTP_FROM: ${SMTP_FROM:-Ocazbike <noreply@ocazbike.local>}
       GOTENBERG_URL: http://gotenberg:3000
 
     networks:
@@ -155,12 +159,6 @@ services:
 
   spa:
     image: ${RELEASE_SPA_IMAGE:-ocazbike-spa:release}
-    build:
-      context: ../spa
-      dockerfile: Dockerfile
-      args:
-        BUN_PUBLIC_API_URL: ${SPA_API_URL:-http://localhost:3000}
-        BUN_PUBLIC_APP_ID: ${SPA_APP_ID:-my-spa}
     restart: unless-stopped
     init: true
     user: "10003:10003"
@@ -312,9 +310,6 @@ services:
 
   garage:
     image: ${RELEASE_GARAGE_IMAGE:-ocazbike-garage:release}
-    build:
-      context: ./docker
-      dockerfile: Dockerfile.garage
     restart: unless-stopped
     init: true
 
@@ -669,29 +664,29 @@ volumes:
 
 secrets:
   grafana_user:
-    file: ../da/secrets/grafana_user
+    file: ${VPS_DIR:-..}/da/secrets/grafana_user
   
   grafana_password:
-    file: ../da/secrets/grafana_password
+    file: ${VPS_DIR:-..}/da/secrets/grafana_password
   jwt_secret:
-    file: ../da/secrets/jwt_secret
+    file: ${VPS_DIR:-..}/da/secrets/jwt_secret
   encryption_key:
-    file: ../da/secrets/encryption_key
+    file: ${VPS_DIR:-..}/da/secrets/encryption_key
   bootstrap_admin_password:
-    file: ../da/secrets/bootstrap_admin_password
+    file: ${VPS_DIR:-..}/da/secrets/bootstrap_admin_password
   discord_webhook_url:
-    file: ../da/secrets/discord_webhook_url
+    file: ${VPS_DIR:-..}/da/secrets/discord_webhook_url
   store_information_initial_data:
-    file: ../da/secrets/store_information_initial_data
+    file: ${VPS_DIR:-..}/da/secrets/store_information_initial_data
   smtp_password:
-    file: ../da/secrets/smtp_password
+    file: ${VPS_DIR:-..}/da/secrets/smtp_password
   mailpit_smtp_auth:
-    file: ../da/secrets/mailpit_smtp_auth
+    file: ${VPS_DIR:-..}/da/secrets/mailpit_smtp_auth
   garage_rpc_secret:
-    file: ../da/secrets/garage_rpc_secret
+    file: ${VPS_DIR:-..}/da/secrets/garage_rpc_secret
   garage_access_key:
-    file: ../da/secrets/garage_access_key
+    file: ${VPS_DIR:-..}/da/secrets/garage_access_key
   garage_secret_key:
-    file: ../da/secrets/garage_secret_key
+    file: ${VPS_DIR:-..}/da/secrets/garage_secret_key
   garage_credentials:
-    file: ../da/secrets/garage_credentials
+    file: ${VPS_DIR:-..}/da/secrets/garage_credentials

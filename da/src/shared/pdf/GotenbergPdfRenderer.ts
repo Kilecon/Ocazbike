@@ -1,7 +1,3 @@
-export interface HtmlToPdfRenderer {
-  render(html: string): Promise<Uint8Array>;
-}
-
 export class PdfRenderingError extends Error {
   readonly code = "PDF_RENDERING_FAILED";
 
@@ -11,8 +7,9 @@ export class PdfRenderingError extends Error {
   }
 }
 
-export class GotenbergPdfRenderer implements HtmlToPdfRenderer {
-  constructor(private readonly url = process.env.GOTENBERG_URL) {}
+/** Renders HTML as a PDF with a Gotenberg server; fails when no URL is set. */
+export class GotenbergPdfRenderer {
+  constructor(private readonly url: string | undefined) {}
 
   async render(html: string): Promise<Uint8Array> {
     if (!this.url) {

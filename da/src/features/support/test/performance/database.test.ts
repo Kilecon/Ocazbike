@@ -42,6 +42,7 @@ beforeAll(async () => {
   const [creator] = await database.database
     .insert(users)
     .values({
+      emailLookupHash: crypto.randomUUID(),
       email: `support-performance-${crypto.randomUUID()}@example.test`,
       encryptionSalt: crypto.randomUUID(),
       passwordHash: "performance-password-hash",

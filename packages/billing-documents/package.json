@@ -1,0 +1,10 @@
+{
+  "name": "@ocazbike/billing-documents",
+  "private": true,
+  "type": "module",
+  "description": "Quote and invoice templates and line pricing, shared by the API (da) and the SPA.",
+  "exports": "./src/index.ts",
+  "scripts": {
+    "test": "bun test src"
+  }
+}

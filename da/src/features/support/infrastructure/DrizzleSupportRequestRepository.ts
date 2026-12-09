@@ -1,24 +1,33 @@
 import { and, desc, eq, isNull, lte, ne, or, sql } from "drizzle-orm";
+import { shopDay } from "../../../kernel/shopCalendar";
 import type { DataProtector } from "../../../shared/crypto/DataProtector";
 import type { AppDatabase } from "../../../shared/database/db";
 import {
   supportDailySequences,
   supportRequests,
 } from "../../../shared/database/schema/support";
+import { storedValue } from "../../../shared/database/storedValues";
+import type {
+  NotificationClaimResult,
+  SupportRequestRepository,
+} from "../application/ports";
 import type {
   CreateSupportRequestInput,
-  ISupportRequestRepository,
-  NotificationClaimResult,
   SupportRequestListItem,
   SupportRequestRecord,
-} from "../ISupportRequestRepository";
-import { formatSupportReference } from "../ISupportRequestRepository";
+} from "../domain/supportRequest";
+import {
+  formatSupportReference,
+  SUPPORT_NOTIFICATION_STATUSES,
+  SUPPORT_REQUEST_STATUSES,
+  SUPPORT_REQUEST_TYPES,
+} from "../domain/supportRequest";
 
 const NOTIFICATION_COOLDOWN_MS = 24 * 60 * 60 * 1000;
 const STALE_ATTEMPT_MS = 5 * 60 * 1000;
 
 export class DrizzleSupportRequestRepository
-  implements ISupportRequestRepository
+  implements SupportRequestRepository
 {
   constructor(
     private readonly database: AppDatabase,
@@ -30,7 +39,8 @@ export class DrizzleSupportRequestRepository
   ): Promise<SupportRequestRecord> {
     return this.database.transaction((transaction) => {
       const now = new Date();
-      const date = now.toISOString().slice(0, 10);
+      // References follow the shop's calendar day, like quotes and invoices.
+      const date = shopDay(now.getTime());
       const [sequence] = transaction
         .insert(supportDailySequences)
         .values({ date, lastNumber: 1 })
@@ -169,6 +179,19 @@ export class DrizzleSupportRequestRepository
     return this.toRecord(updated);
   }
 
+  async setStatus(
+    id: number,
+    status: "pending" | "closed",
+  ): Promise<SupportRequestRecord | null> {
+    const updated = this.database
+      .update(supportRequests)
+      .set({ status })
+      .where(eq(supportRequests.id, id))
+      .returning()
+      .get();
+    return updated ? this.toRecord(updated) : null;
+  }
+
   async listPage(input: {
     page: number;
     limit: number;
@@ -209,11 +232,6 @@ export class DrizzleSupportRequestRepository
   private toRecord(
     row: typeof supportRequests.$inferSelect,
   ): SupportRequestRecord {
-    if (!row.encryptionSalt) {
-      throw new Error(
-        `Support request ${row.id} is missing its encryption salt`,
-      );
-    }
     const title = this.protector.decrypt(row.title, row.encryptionSalt);
     const description = this.protector.decrypt(
       row.description,
@@ -227,14 +245,25 @@ export class DrizzleSupportRequestRepository
     return {
       id: row.id,
       reference: row.reference,
-      type: row.type as SupportRequestRecord["type"],
+      type: storedValue(
+        SUPPORT_REQUEST_TYPES,
+        row.type,
+        "support request type",
+      ),
       title,
       description,
-      status: row.status as SupportRequestRecord["status"],
+      status: storedValue(
+        SUPPORT_REQUEST_STATUSES,
+        row.status,
+        "support request status",
+      ),
       createdByUserId: row.createdByUserId,
       createdAt: row.createdAt.toISOString(),
-      discordNotificationStatus:
-        row.discordNotificationStatus as SupportRequestRecord["discordNotificationStatus"],
+      discordNotificationStatus: storedValue(
+        SUPPORT_NOTIFICATION_STATUSES,
+        row.discordNotificationStatus,
+        "support notification status",
+      ),
       discordNotifiedAt: row.discordNotifiedAt?.toISOString() ?? null,
       discordNotificationAttemptAt:
         row.discordNotificationAttemptAt?.toISOString() ?? null,

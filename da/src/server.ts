@@ -1,17 +1,17 @@
 import { createServerApp } from "./app";
-import { logger } from "./shared/observability/logger";
+import { loadRuntimeEnvironment } from "./shared/config/secrets";
+import { configureLogger, logger } from "./shared/observability/logger";
 
-const PORT = Number(process.env.PORT ?? 3000);
 const SHUTDOWN_TIMEOUT_MS = 10_000;
 
-const { app, close } = await createServerApp();
+const env = loadRuntimeEnvironment(process.env);
+configureLogger(env);
+const PORT = Number(env.PORT ?? 3000);
+
+const { app, close } = await createServerApp(env);
 app.listen(PORT);
 
-logger.info({
-  port: PORT,
-  service: process.env.OTEL_SERVICE_NAME ?? "elysia-api",
-  message: "Server started",
-});
+logger.info({ port: PORT, message: "Server started" });
 
 let shuttingDown = false;
 async function shutdown(reason: string, exitCode: number) {

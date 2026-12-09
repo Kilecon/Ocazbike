@@ -1,10 +1,5 @@
 import { request } from "@/shared/api/http";
-import type {
-  ClientDetailDTO,
-  ClientDTO,
-  ClientInputDTO,
-  ClientPageDTO,
-} from "./types";
+import type { ClientDetailDTO, ClientInputDTO, ClientPageDTO } from "./types";
 
 export interface ClientListParams {
   page: number;
@@ -31,8 +26,8 @@ export function getClient(
   return request<ClientDetailDTO>(`/clients/${clientId}`, { signal });
 }
 
-export function createClient(input: ClientInputDTO): Promise<ClientDTO> {
-  return request<ClientDTO>("/clients", {
+export function createClient(input: ClientInputDTO): Promise<ClientDetailDTO> {
+  return request<ClientDetailDTO>("/clients", {
     method: "POST",
     body: JSON.stringify(input),
   });

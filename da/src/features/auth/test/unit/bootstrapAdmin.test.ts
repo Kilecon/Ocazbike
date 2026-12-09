@@ -1,7 +1,7 @@
 import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { ok } from "node:assert/strict";
-import { ensureBootstrapAdmin } from "../../bootstrapAdmin";
-import { BcryptPasswordHasher } from "../../password";
+import { ensureBootstrapAdmin } from "../../application/bootstrapAdmin";
+import { BcryptPasswordHasher } from "../../infrastructure/BcryptPasswordHasher";
 import { createAuthFixture, makeUser } from "./helpers";
 
 const passwords = new BcryptPasswordHasher(4);
@@ -38,16 +38,31 @@ describe("ensureBootstrapAdmin", () => {
     nowSpy.mockRestore();
   });
 
-  it("promotes an existing bootstrap user instead of creating a duplicate", async () => {
+  it("leaves an existing bootstrap account as administrators made it", async () => {
     const fixture = createAuthFixture([
       makeUser({ id: 5, email: "admin@example.com", role: "Subadmin" }),
     ]);
-    const nowSpy = spyOn(Date, "now").mockReturnValue(5678);
     await ensureBootstrapAdmin(fixture.users, passwords, {});
 
-    expect(fixture.users.setRole).toHaveBeenCalledWith(5, "Admin", 5678);
+    expect(fixture.users.setRole).not.toHaveBeenCalled();
     expect(fixture.users.create).not.toHaveBeenCalled();
-    nowSpy.mockRestore();
+  });
+
+  it("creates the initial administrator under the configured email", async () => {
+    const fixture = createAuthFixture([]);
+    await ensureBootstrapAdmin(fixture.users, passwords, {
+      ...env,
+      BOOTSTRAP_ADMIN_EMAIL: " Gerant@Ocazbike.fr ",
+    });
+    expect(fixture.users.create).toHaveBeenCalledWith(
+      expect.objectContaining({ email: "gerant@ocazbike.fr", role: "Admin" }),
+    );
+    await expect(
+      ensureBootstrapAdmin(fixture.users, passwords, {
+        ...env,
+        BOOTSTRAP_ADMIN_EMAIL: "not-an-email",
+      }),
+    ).rejects.toThrow("BOOTSTRAP_ADMIN_EMAIL");
   });
 
   it.each([undefined, "", "too-short"])(

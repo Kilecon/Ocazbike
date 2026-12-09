@@ -3,31 +3,34 @@ import type {
   DataProtector,
   FieldProtector,
 } from "../../../shared/crypto/DataProtector";
-import type { AppDatabase } from "../../../shared/database/db";
+import type { DatabaseExecutor } from "../../../shared/database/db";
 import {
   clientSearchTrigrams,
   clients,
-} from "../../../shared/database/schema/billing";
+} from "../../../shared/database/schema/clients";
+import type { ClientRepository } from "../application/ports";
+import type { ClientContact, ClientData, ClientRecord } from "../domain/client";
+import { matchesClientSearch, searchableValues } from "../domain/clientSearch";
+import { ClientSearchTooShortError } from "../domain/errors";
 import {
   decryptClient,
-  normalizeClientSearch,
-  searchableValues,
+  decryptClientIdentity,
   searchTokensForSearch,
   searchTokensForValues,
-} from "../crypto/clientCrypto";
-import type {
-  ClientRecord,
-  CreateClientInput,
-  IClientRepository,
-} from "../IClientRepository";
+} from "./clientEncryption";
 
-export class DrizzleClientRepository implements IClientRepository {
+export class DrizzleClientRepository implements ClientRepository {
   constructor(
-    private readonly database: AppDatabase,
+    private readonly database: DatabaseExecutor,
     private readonly protector: DataProtector,
   ) {}
 
-  create(input: CreateClientInput, actorUserId: number): Promise<ClientRecord> {
+  /** The same repository, reading and writing within `executor`. */
+  within(executor: DatabaseExecutor): DrizzleClientRepository {
+    return new DrizzleClientRepository(executor, this.protector);
+  }
+
+  create(data: ClientData, actorUserId: number): Promise<ClientRecord> {
     const salt = this.protector.createSalt();
     const fieldProtector = this.protector.createFieldProtector(salt);
     const timestampMs = Date.now();
@@ -37,7 +40,7 @@ export class DrizzleClientRepository implements IClientRepository {
         const [row] = transaction
           .insert(clients)
           .values({
-            ...this.encryptInput(input, fieldProtector),
+            ...this.encrypt(data, fieldProtector),
             encryptionSalt: salt.toString("base64url"),
             modifiedByUserId: actorUserId,
             lastModificationMs: timestampMs,
@@ -45,7 +48,7 @@ export class DrizzleClientRepository implements IClientRepository {
           })
           .returning()
           .all();
-        this.replaceSearchIndex(transaction, row.id, input, false);
+        this.replaceSearchIndex(transaction, row.id, data, false);
         return this.toClientRecord(row, fieldProtector);
       }),
     );
@@ -53,7 +56,7 @@ export class DrizzleClientRepository implements IClientRepository {
 
   update(
     id: number,
-    input: CreateClientInput,
+    data: ClientData,
     actorUserId: number,
   ): Promise<ClientRecord | null> {
     return Promise.resolve(
@@ -65,7 +68,7 @@ export class DrizzleClientRepository implements IClientRepository {
           .get();
         if (!existing) return null;
 
-        const salt = Buffer.from(existing.encryptionSalt ?? "", "base64url");
+        const salt = Buffer.from(existing.encryptionSalt, "base64url");
         const fieldProtector = this.protector.createFieldProtector(salt);
         decryptClient(this.protector, existing, fieldProtector);
         const timestampMs = Math.max(
@@ -75,7 +78,7 @@ export class DrizzleClientRepository implements IClientRepository {
         const [row] = transaction
           .update(clients)
           .set({
-            ...this.encryptInput(input, fieldProtector),
+            ...this.encrypt(data, fieldProtector),
             modifiedByUserId: actorUserId,
             lastModificationMs: timestampMs,
           })
@@ -83,7 +86,7 @@ export class DrizzleClientRepository implements IClientRepository {
           .returning()
           .all();
 
-        this.replaceSearchIndex(transaction, id, input);
+        this.replaceSearchIndex(transaction, id, data);
         return this.toClientRecord(row, fieldProtector);
       }),
     );
@@ -96,6 +99,48 @@ export class DrizzleClientRepository implements IClientRepository {
       .where(eq(clients.id, id))
       .get();
     return Promise.resolve(row ? this.toClientRecord(row) : null);
+  }
+
+  getContact(id: number): ClientContact | null {
+    const row = this.database
+      .select()
+      .from(clients)
+      .where(eq(clients.id, id))
+      .get();
+    if (!row) return null;
+    const client = decryptClient(this.protector, row);
+    return {
+      id: client.id,
+      firstname: client.firstname,
+      lastname: client.lastname,
+      email: client.email,
+      phonenumber: client.phonenumber,
+      address: client.address,
+      addressComplement: client.addressComplement,
+      isProfessional: client.isProfessional,
+      companyName: client.companyName,
+      siret: client.siret,
+    };
+  }
+
+  getIdentities(
+    ids: readonly number[],
+  ): Map<number, Pick<ClientContact, "firstname" | "lastname" | "email">> {
+    if (ids.length === 0) return new Map();
+    const rows = this.database
+      .select({
+        id: clients.id,
+        firstname: clients.firstname,
+        lastname: clients.lastname,
+        email: clients.email,
+        encryptionSalt: clients.encryptionSalt,
+      })
+      .from(clients)
+      .where(inArray(clients.id, [...ids]))
+      .all();
+    return new Map(
+      rows.map((row) => [row.id, decryptClientIdentity(this.protector, row)]),
+    );
   }
 
   listPage(input: { page: number; limit: number; search?: string }): Promise<{
@@ -130,9 +175,16 @@ export class DrizzleClientRepository implements IClientRepository {
     );
   }
 
+  /**
+   * Clients whose details contain `search`. Its words of three characters or
+   * more narrow the candidates through the index, so at least one is
+   * required: no search ever decrypts the whole client base.
+   */
   findMatchingClients(search: string): Promise<ClientRecord[]> {
     const searchTerms = searchTokensForSearch(this.protector, search);
-    if (searchTerms.length === 0) return Promise.resolve([]);
+    if (searchTerms.length === 0) {
+      return Promise.reject(new ClientSearchTooShortError());
+    }
     const matchingIds = this.database
       .select({ clientId: clientSearchTrigrams.clientId })
       .from(clientSearchTrigrams)
@@ -147,7 +199,7 @@ export class DrizzleClientRepository implements IClientRepository {
     return Promise.resolve(
       candidates
         .map((row) => this.toClientRecord(row))
-        .filter((client) => this.matchesSearch(client, search)),
+        .filter((client) => matchesClientSearch(client, search)),
     );
   }
 
@@ -190,50 +242,26 @@ export class DrizzleClientRepository implements IClientRepository {
     };
   }
 
-  private matchesSearch(client: ClientRecord, search: string): boolean {
-    const normalizedSearch = normalizeClientSearch(search);
-    const values = searchableValues(client);
-    if (/\s/u.test(search.trim())) {
-      values.push(
-        `${client.firstname} ${client.lastname}`,
-        `${client.lastname} ${client.firstname}`,
-      );
-    }
-    return values.some((value) =>
-      normalizeClientSearch(value).includes(normalizedSearch),
-    );
-  }
-
-  private encryptInput(
-    input: CreateClientInput,
-    fieldProtector: FieldProtector,
-  ) {
-    const professional = input.isProfessional === true ? input : undefined;
+  private encrypt(data: ClientData, fieldProtector: FieldProtector) {
     return {
-      firstname: fieldProtector.encrypt(input.firstname),
-      lastname: fieldProtector.encrypt(input.lastname),
-      email: fieldProtector.encrypt(input.email?.trim() ?? ""),
-      phonenumber: fieldProtector.encrypt(input.phonenumber?.trim() ?? ""),
-      address: fieldProtector.encrypt(input.address ?? null),
-      addressComplement: fieldProtector.encrypt(
-        input.addressComplement?.trim() || null,
-      ),
-      identityCardNumber: fieldProtector.encrypt(
-        input.identityCardNumber?.trim() || null,
-      ),
-      privatenote: fieldProtector.encrypt(input.privatenote ?? null),
-      isProfessional: Boolean(professional),
-      siret: fieldProtector.encrypt(professional?.siret?.trim() || null),
-      companyName: fieldProtector.encrypt(
-        professional?.companyName?.trim() || null,
-      ),
+      firstname: fieldProtector.encrypt(data.firstname),
+      lastname: fieldProtector.encrypt(data.lastname),
+      email: fieldProtector.encrypt(data.email),
+      phonenumber: fieldProtector.encrypt(data.phonenumber),
+      address: fieldProtector.encrypt(data.address),
+      addressComplement: fieldProtector.encrypt(data.addressComplement),
+      identityCardNumber: fieldProtector.encrypt(data.identityCardNumber),
+      privatenote: fieldProtector.encrypt(data.privatenote),
+      isProfessional: data.isProfessional,
+      siret: fieldProtector.encrypt(data.siret),
+      companyName: fieldProtector.encrypt(data.companyName),
     };
   }
 
   private replaceSearchIndex(
     transaction: Parameters<Parameters<typeof this.database.transaction>[0]>[0],
     clientId: number,
-    input: CreateClientInput,
+    data: ClientData,
     replaceExisting = true,
   ) {
     if (replaceExisting) {
@@ -243,22 +271,9 @@ export class DrizzleClientRepository implements IClientRepository {
         .run();
     }
 
-    const professional = input.isProfessional === true ? input : undefined;
     const searchTerms = searchTokensForValues(
       this.protector,
-      searchableValues({
-        firstname: input.firstname,
-        lastname: input.lastname,
-        email: input.email?.trim() ?? "",
-        phonenumber: input.phonenumber?.trim() ?? "",
-        address: input.address ?? null,
-        addressComplement: input.addressComplement ?? null,
-        identityCardNumber: input.identityCardNumber ?? null,
-        privatenote: input.privatenote ?? null,
-        isProfessional: Boolean(professional),
-        siret: professional?.siret ?? null,
-        companyName: professional?.companyName ?? null,
-      }),
+      searchableValues(data),
     );
     if (searchTerms.length === 0) return;
 

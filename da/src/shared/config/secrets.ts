@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 
-type Environment = Record<string, string | undefined>;
+export type Environment = Record<string, string | undefined>;
 
 const SECRET_NAMES = [
   "JWT_SECRET",
@@ -11,9 +11,11 @@ const SECRET_NAMES = [
   "SMTP_PASSWORD",
 ] as const;
 
-export function loadRuntimeEnvironment(
-  env: Environment = process.env,
-): Environment {
+/**
+ * The configuration of the process, read once by its entry point and passed
+ * to everything else. In production, secrets are read from `<NAME>_FILE`.
+ */
+export function loadRuntimeEnvironment(env: Environment): Environment {
   if (env.NODE_ENV !== "production") return env;
 
   const resolved = { ...env };

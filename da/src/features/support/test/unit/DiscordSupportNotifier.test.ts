@@ -1,5 +1,5 @@
 import { describe, expect, it } from "bun:test";
-import type { SupportRequestRecord } from "../../ISupportRequestRepository";
+import type { SupportRequestRecord } from "../../domain/supportRequest";
 import { DiscordSupportNotifier } from "../../infrastructure/DiscordSupportNotifier";
 
 const supportRequest: SupportRequestRecord = {

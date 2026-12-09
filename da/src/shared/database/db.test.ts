@@ -17,7 +17,7 @@ describe("test database isolation", () => {
         database.sqlite
           .query("SELECT count(*) AS total FROM __drizzle_migrations")
           .get(),
-      ).toEqual({ total: 2 });
+      ).toEqual({ total: 1 });
       expect(
         database.sqlite.query("SELECT * FROM support_daily_sequences").all(),
       ).toEqual([{ date: "2026-01-01", last_number: 7 }]);
@@ -28,9 +28,8 @@ describe("test database isolation", () => {
           )
           .all(),
       ).toEqual([
-        { name: "billing_invoices_content_immutable" },
-        { name: "billing_legacy_content_immutable" },
-        { name: "billing_quotes_content_immutable" },
+        { name: "invoices_content_immutable" },
+        { name: "quotes_content_immutable" },
       ]);
       expect(database.sqlite.query("PRAGMA foreign_key_check").all()).toEqual(
         [],
@@ -169,29 +168,27 @@ describe("test database isolation", () => {
           }[]
         ).map(({ name }) => name);
 
-      expect(indexNames("billing_documents")).toContain(
-        "billing_documents_client_type_date_ms_idx",
+      expect(indexNames("operations")).toContain(
+        "operations_client_type_date_ms_idx",
       );
-      expect(indexNames("billing_documents")).not.toContain(
-        "billing_documents_client_id_idx",
+      expect(indexNames("operations")).not.toContain(
+        "operations_client_id_idx",
       );
       const clientPlan = (
         database.sqlite
           .query(
-            "EXPLAIN QUERY PLAN SELECT id FROM billing_documents WHERE client_id = ? AND type = ? ORDER BY date_ms DESC, id DESC LIMIT 10",
+            "EXPLAIN QUERY PLAN SELECT id FROM operations WHERE client_id = ? AND type = ? ORDER BY date_ms DESC, id DESC LIMIT 10",
           )
           .all(1, "repair") as { detail: string }[]
       ).map(({ detail }) => detail);
       expect(clientPlan).toEqual([
-        "SEARCH billing_documents USING COVERING INDEX billing_documents_client_type_date_ms_idx (client_id=? AND type=?)",
+        "SEARCH operations USING COVERING INDEX operations_client_type_date_ms_idx (client_id=? AND type=?)",
       ]);
-      expect(indexNames("billing_documents")).toContain(
-        "billing_documents_status_type_idx",
-      );
+      expect(indexNames("operations")).toContain("operations_status_type_idx");
       const countPlan = (
         database.sqlite
           .query(
-            "EXPLAIN QUERY PLAN SELECT type, status, count(*) FROM billing_documents WHERE status IN (?, ?, ?) GROUP BY status, type",
+            "EXPLAIN QUERY PLAN SELECT type, status, count(*) FROM operations WHERE status IN (?, ?, ?) GROUP BY status, type",
           )
           .all("pending", "in_progress", "payment_pending") as {
           detail: string;
@@ -200,29 +197,20 @@ describe("test database isolation", () => {
         .map(({ detail }) => detail)
         .join(" | ");
       expect(countPlan).toContain(
-        "USING COVERING INDEX billing_documents_status_type_idx",
+        "USING COVERING INDEX operations_status_type_idx",
       );
       expect(countPlan).not.toContain("TEMP B-TREE");
-      expect(indexNames("billing_documents")).toContain(
-        "billing_documents_type_date_ms_idx",
+      expect(indexNames("operations")).toContain("operations_type_date_ms_idx");
+      expect(indexNames("operations")).toContain(
+        "operations_status_date_ms_idx",
       );
-      expect(indexNames("billing_documents")).toContain(
-        "billing_documents_status_date_ms_idx",
+      expect(indexNames("operations")).toContain(
+        "operations_type_status_date_ms_idx",
       );
-      expect(indexNames("billing_documents")).toContain(
-        "billing_documents_type_status_date_ms_idx",
-      );
-      expect(indexNames("billing_document_snapshots")).toContain(
-        "billing_document_snapshots_document_kind_unique",
-      );
-      expect(indexNames("billing_quotes")).toContain(
-        "billing_quotes_document_unique",
-      );
-      expect(indexNames("billing_invoices")).toContain(
-        "billing_invoices_document_unique",
-      );
-      expect(indexNames("billing_lines")).toContain(
-        "billing_lines_billing_document_id_idx",
+      expect(indexNames("quotes")).toContain("quotes_operation_unique");
+      expect(indexNames("invoices")).toContain("invoices_operation_unique");
+      expect(indexNames("operation_lines")).toContain(
+        "operation_lines_operation_id_idx",
       );
       expect(indexNames("users")).not.toContain("users_created_at_ms_idx");
       expect(indexNames("users")).not.toContain("users_updated_at_ms_idx");

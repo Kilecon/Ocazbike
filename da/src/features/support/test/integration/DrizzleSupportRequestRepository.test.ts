@@ -1,4 +1,11 @@
-import { afterAll, beforeEach, describe, expect, it } from "bun:test";
+import {
+  afterAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  setSystemTime,
+} from "bun:test";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { users } from "../../../../shared/database/schema/auth";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
@@ -13,6 +20,8 @@ const repository = new DrizzleSupportRequestRepository(
 testDatabase.database
   .insert(users)
   .values({
+    emailLookupHash: crypto.randomUUID(),
+    encryptionSalt: crypto.randomUUID(),
     email: "support-repository-test@example.test",
     passwordHash: "test-password-hash",
   })
@@ -185,5 +194,22 @@ describe("DrizzleSupportRequestRepository.listPage", () => {
       status: "pending",
     });
     expect(afterFailedResend.requests).toMatchObject([{ status: "pending" }]);
+  });
+});
+
+describe("support request references", () => {
+  it("follow the shop's calendar day", async () => {
+    try {
+      setSystemTime(new Date("2026-07-05T22:30:00Z"));
+      const request = await repository.create({
+        type: "SR",
+        title: "Late request",
+        description: "Sent after 0:00 in Paris.",
+        createdByUserId: 1,
+      });
+      expect(request.reference).toBe("SR-2026-07-06-001");
+    } finally {
+      setSystemTime();
+    }
   });
 });

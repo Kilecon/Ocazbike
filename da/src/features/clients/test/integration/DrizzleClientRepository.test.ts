@@ -1,15 +1,17 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import { eq } from "drizzle-orm";
+import { iso8601ToUtcTimestamp } from "../../../../kernel/iso8601";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { users } from "../../../../shared/database/schema/auth";
 import {
-  billingDocuments,
   clientSearchTrigrams,
   clients,
-} from "../../../../shared/database/schema/billing";
-import { iso8601ToUtcTimestamp } from "../../../../shared/date/iso8601";
+} from "../../../../shared/database/schema/clients";
+import { operations } from "../../../../shared/database/schema/operations";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
-import { DrizzleBillingDocumentRepository } from "../../../billing/infrastructure/DrizzleBillingDocumentRepository";
+import { DrizzleOperationRepository } from "../../../billing/infrastructure/DrizzleOperationRepository";
+import { normalizeClient } from "../../domain/client";
+import { ClientSearchTooShortError } from "../../domain/errors";
 import { DrizzleClientRepository } from "../../infrastructure/DrizzleClientRepository";
 
 const protector = new DataProtector(Buffer.alloc(32, 7));
@@ -27,6 +29,7 @@ beforeAll(async () => {
   const [actor] = await db
     .insert(users)
     .values({
+      emailLookupHash: crypto.randomUUID(),
       email: `client-repository-${crypto.randomUUID()}@example.com`,
       encryptionSalt: crypto.randomUUID(),
       passwordHash: "test",
@@ -40,7 +43,7 @@ afterAll(() => testDatabase?.cleanup());
 describe("DrizzleClientRepository integration", () => {
   it("persists missing contacts and business fields and keeps the remaining contact searchable", async () => {
     const emailOnly = await repository.create(
-      {
+      normalizeClient({
         firstname: "Camille",
         lastname: "Martin",
         email: "email-only@example.com",
@@ -48,15 +51,15 @@ describe("DrizzleClientRepository integration", () => {
         siret: "  ",
         companyName: "",
         identityCardNumber: "  ",
-      },
+      }),
       actorUserId,
     );
     const phoneOnly = await repository.create(
-      {
+      normalizeClient({
         firstname: "Alex",
         lastname: "Durand",
         phonenumber: "06 00 00 00 00",
-      },
+      }),
       actorUserId,
     );
     try {
@@ -80,12 +83,12 @@ describe("DrizzleClientRepository integration", () => {
       expect(byPhone.clients.map(({ id }) => id)).toContain(phoneOnly.id);
       const updated = await repository.update(
         emailOnly.id,
-        {
+        normalizeClient({
           firstname: "Camille",
           lastname: "Martin",
           phonenumber: "06 00 00 00 00",
           isProfessional: true,
-        },
+        }),
         actorUserId,
       );
       expect(updated?.email).toBe("");
@@ -105,7 +108,7 @@ describe("DrizzleClientRepository integration", () => {
   it("encrypts client fields and finds exact matches after trigram filtering", async () => {
     const suffix = crypto.randomUUID();
     const ada = await repository.create(
-      {
+      normalizeClient({
         firstname: "Ada",
         lastname: "Lovelace",
         email: `ada-${suffix}@example.com`,
@@ -114,7 +117,7 @@ describe("DrizzleClientRepository integration", () => {
         addressComplement: "Bâtiment A",
         identityCardNumber: "ID-123456",
         privatenote: "Contact by email",
-      },
+      }),
       actorUserId,
     );
     expect(ada).toMatchObject({
@@ -123,16 +126,16 @@ describe("DrizzleClientRepository integration", () => {
       createdAtMs: expect.any(Number),
     });
     const splitMatch = await repository.create(
-      {
+      normalizeClient({
         firstname: "aba",
         lastname: "bab",
         email: `split-${suffix}@example.com`,
         phonenumber: "06 00 00 00 00",
-      },
+      }),
       actorUserId,
     );
     const [repair] = await db
-      .insert(billingDocuments)
+      .insert(operations)
       .values({
         clientId: ada.id,
         type: "repair",
@@ -151,7 +154,7 @@ describe("DrizzleClientRepository integration", () => {
       expect(await repository.getById(-1)).toBeNull();
       expect(
         (
-          sqlite.query("PRAGMA table_xinfo(billing_documents)").all() as {
+          sqlite.query("PRAGMA table_xinfo(operations)").all() as {
             name: string;
             hidden: number;
           }[]
@@ -159,19 +162,19 @@ describe("DrizzleClientRepository integration", () => {
       ).toBe(2);
       const stored = sqlite
         .query(
-          `SELECT firstname, lastname, email, phonenumber, address,
-                  address_complement, identity_card_number, privatenote, encryption_salt
+          `SELECT firstname, lastname, email, phone_number, address,
+                  address_complement, identity_card_number, private_note, encryption_salt
            FROM clients WHERE id = ?`,
         )
         .get(ada.id) as Record<string, string | null>;
       expect(stored.firstname).not.toContain("Ada");
       expect(stored.lastname).not.toContain("Lovelace");
       expect(stored.email).not.toContain("ada-");
-      expect(stored.phonenumber).not.toBe("+33 (0)6 00 00 00 00");
+      expect(stored.phone_number).not.toBe("+33 (0)6 00 00 00 00");
       expect(stored.address).not.toContain("2 Rue Pas Ici");
       expect(stored.address_complement).not.toContain("Bâtiment A");
       expect(stored.identity_card_number).not.toContain("ID-123456");
-      expect(stored.privatenote).not.toContain("Contact");
+      expect(stored.private_note).not.toContain("Contact");
       expect(stored.encryption_salt).toBeTruthy();
       const splitStoredSalt = sqlite
         .query("SELECT encryption_salt FROM clients WHERE id = ?")
@@ -229,7 +232,7 @@ describe("DrizzleClientRepository integration", () => {
           .map(({ id }) => id)
           .sort((left, right) => left - right),
       ).toEqual([ada.id, splitMatch.id].sort((left, right) => left - right));
-      const billingList = await new DrizzleBillingDocumentRepository(
+      const billingList = await new DrizzleOperationRepository(
         db,
         protector,
         repository,
@@ -252,9 +255,7 @@ describe("DrizzleClientRepository integration", () => {
       sqlite
         .prepare("DELETE FROM client_search_trigrams WHERE client_id IN (?, ?)")
         .run(ada.id, splitMatch.id);
-      sqlite
-        .prepare("DELETE FROM billing_documents WHERE id = ?")
-        .run(repair.id);
+      sqlite.prepare("DELETE FROM operations WHERE id = ?").run(repair.id);
       sqlite
         .prepare("DELETE FROM clients WHERE id IN (?, ?)")
         .run(ada.id, splitMatch.id);
@@ -264,28 +265,28 @@ describe("DrizzleClientRepository integration", () => {
   it("updates professional fields and replaces their searchable trigrams", async () => {
     const suffix = crypto.randomUUID();
     const unchanged = await repository.create(
-      {
+      normalizeClient({
         firstname: "Aline",
         lastname: "Older",
         email: `older-${suffix}@example.com`,
         phonenumber: "06 00 00 00 00",
-      },
+      }),
       actorUserId,
     );
     const client = await repository.create(
-      {
+      normalizeClient({
         firstname: "Camille",
         lastname: "Martin",
         email: `camille-${suffix}@example.com`,
         phonenumber: "06 00 00 00 00",
-      },
+      }),
       actorUserId,
     );
 
     try {
       const updated = await repository.update(
         client.id,
-        {
+        normalizeClient({
           firstname: "Camille",
           lastname: "Martin",
           email: `camille-${suffix}@example.com`,
@@ -293,7 +294,7 @@ describe("DrizzleClientRepository integration", () => {
           isProfessional: true,
           siret: "12345678901234",
           companyName: `Atelier Ancien ${suffix}`,
-        },
+        }),
         actorUserId,
       );
       expect(updated).toMatchObject({
@@ -318,7 +319,7 @@ describe("DrizzleClientRepository integration", () => {
       const updatedCompanyName = `Atelier Nouveau ${suffix}`;
       const renamed = await repository.update(
         client.id,
-        {
+        normalizeClient({
           firstname: "Camille",
           lastname: "Martin",
           email: `camille-${suffix}@example.com`,
@@ -326,7 +327,7 @@ describe("DrizzleClientRepository integration", () => {
           isProfessional: true,
           siret: "12345678901234",
           companyName: updatedCompanyName,
-        },
+        }),
         actorUserId,
       );
       expect(renamed?.companyName).toBe(updatedCompanyName);
@@ -358,12 +359,12 @@ describe("DrizzleClientRepository integration", () => {
 
       const notFound = await repository.update(
         -1,
-        {
+        normalizeClient({
           firstname: "Nobody",
           lastname: "Missing",
           email: `missing-${suffix}@example.com`,
           phonenumber: "06 00 00 00 00",
-        },
+        }),
         actorUserId,
       );
       expect(notFound).toBeNull();
@@ -373,6 +374,30 @@ describe("DrizzleClientRepository integration", () => {
         .run(client.id);
       sqlite.prepare("DELETE FROM clients WHERE id = ?").run(client.id);
       sqlite.prepare("DELETE FROM clients WHERE id = ?").run(unchanged.id);
+    }
+  });
+});
+
+describe("client search index", () => {
+  it("matches short words alongside an indexed one and rejects searches without any", async () => {
+    const suffix = crypto.randomUUID().slice(0, 8);
+    const client = await repository.create(
+      normalizeClient({
+        firstname: "Al",
+        lastname: `Zo${suffix}`,
+        email: `al-${suffix}@example.com`,
+      }),
+      actorUserId,
+    );
+    const ids = async (search: string) =>
+      (await repository.findMatchingClients(search)).map(({ id }) => id);
+
+    expect(await ids(`Al Zo${suffix}`)).toEqual([client.id]);
+    expect(await ids(`Zo${suffix} Al`)).toEqual([client.id]);
+    for (const search of ["al", "Al Zo", " - "]) {
+      await expect(
+        repository.findMatchingClients(search),
+      ).rejects.toBeInstanceOf(ClientSearchTooShortError);
     }
   });
 });

@@ -1,17 +1,17 @@
 import { describe, expect, it } from "bun:test";
 import type { Mailer, MailMessage } from "../../../../shared/mail/Mailer";
 import { MailDeliveryError } from "../../../../shared/mail/Mailer";
-import {
-  type HtmlToPdfRenderer,
-  PdfRenderingError,
-} from "../../../../shared/pdf/GotenbergPdfRenderer";
+import { PdfRenderingError } from "../../../../shared/pdf/GotenbergPdfRenderer";
 import { accessTokenFrom } from "../../../../tests-helpers/authCookies";
+import { normalizeClient } from "../../../clients/domain/client";
 import {
   EMPTY_STORE_INFORMATION,
   type StoreInformation,
-} from "../../../store-information/model";
-import { BillingDocumentEmailService } from "../../email/BillingDocumentEmailService";
-import { InMemoryBillingEmailLog } from "../../email/IBillingEmailLog";
+} from "../../../store-information/domain/storeInformation";
+import { BillingDocumentEmailService } from "../../application/BillingDocumentEmailService";
+import type { HtmlToPdfRenderer } from "../../application/ports";
+import { billingDocumentFormatter } from "../../presentation/billingDocumentFormatter";
+import { InMemoryDocumentEmailLog } from "../fakes/InMemoryDocumentEmailLog";
 import { createBillingIntegrationFixture } from "./helpers";
 
 class RecordingMailer implements Mailer {
@@ -75,7 +75,11 @@ describe("billing document emails", () => {
     const { fixture, post } = await setUp("billing-email-signature", mailer);
     try {
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const created = await (
@@ -94,16 +98,12 @@ describe("billing document emails", () => {
       let now = Date.UTC(2026, 0, 5);
       const service = new BillingDocumentEmailService(
         mailer,
-        new InMemoryBillingEmailLog(),
-        {
-          get: async () => store,
-          update: async (value) => {
-            store = value;
-            return store;
-          },
-        },
+        new InMemoryDocumentEmailLog(),
+        billingDocumentFormatter({
+          render: async () => new TextEncoder().encode("%PDF-test"),
+        }),
+        { get: async () => store },
         () => now,
-        { render: async () => new TextEncoder().encode("%PDF-test") },
       );
       await service.send(operation, "quote");
       const [message] = mailer.messages;
@@ -152,7 +152,11 @@ describe("billing document emails", () => {
     );
     try {
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const response = await post("/operations", quoteBody(client.id, true));
@@ -198,7 +202,11 @@ describe("billing document emails", () => {
     );
     try {
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const created = await post("/operations", quoteBody(client.id, true));
@@ -253,7 +261,12 @@ describe("billing document emails", () => {
     const { fixture, post } = await setUp("billing-email-missing", mailer);
     try {
       const client = await fixture.clients.create(
-        { firstname: "Sans", lastname: "Courriel", email: "" },
+        normalizeClient({
+          firstname: "Sans",
+          lastname: "Courriel",
+          email: "",
+          phonenumber: "06 00 00 00 00",
+        }),
         fixture.admin.id,
       );
       const created = await post("/operations", quoteBody(client.id, true));
@@ -281,7 +294,11 @@ describe("billing document emails", () => {
     const { fixture, post } = await setUp("billing-email-invoice", mailer);
     try {
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const operation = await (
@@ -335,7 +352,11 @@ describe("billing document emails", () => {
     const { fixture, post } = await setUp("billing-email-unconfigured");
     try {
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const operation = await (

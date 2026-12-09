@@ -6,13 +6,13 @@ import {
   sortFrenchStrings,
 } from "../../../../shared/sort";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
-import { loadAuthConfig } from "../../config";
+import type { User } from "../../domain/model";
+import { BcryptPasswordHasher } from "../../infrastructure/BcryptPasswordHasher";
+import { loadAuthConfig } from "../../infrastructure/config";
 import {
   DrizzleRefreshSessionRepository,
   DrizzleUserRepository,
 } from "../../infrastructure/DrizzleAuthRepositories";
-import { BcryptPasswordHasher } from "../../password";
-import type { User } from "../../types";
 
 export const config = loadAuthConfig({
   JWT_SECRET: "b".repeat(32),

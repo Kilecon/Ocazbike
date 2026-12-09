@@ -118,7 +118,7 @@ describe("operation grid filters", () => {
     expect(html).toContain('role="menuitemcheckbox"');
     expect(html).toContain("fixed z-50");
     expect(html).toContain("overflow-y-auto");
-    expect(html.match(/role="menuitemcheckbox"/g)).toHaveLength(7);
+    expect(html.match(/role="menuitemcheckbox"/g)).toHaveLength(6);
     expect(html).not.toContain(fr.status_created);
   });
   it("visibly selects the single sidebar status", () => {

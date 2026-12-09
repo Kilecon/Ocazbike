@@ -3,9 +3,10 @@ set -euo pipefail
 set +x
 umask 077
 
-SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
-REPOSITORY_ROOT=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
-cd "$REPOSITORY_ROOT"
+: "${VPS_DIR:?Missing VPS_DIR}"
+: "${RELEASE_DIR:?Missing RELEASE_DIR}"
+SHARED_APP_DIR="$VPS_DIR/da"
+COMPOSE_FILE="$RELEASE_DIR/infra/compose.release.yaml"
 
 : "${RELEASE_ENV_B64:?Missing encoded release environment}"
 for name in JWT_SECRET BOOTSTRAP_ADMIN_PASSWORD ENCRYPTION_KEY GARAGE_RPC_SECRET \
@@ -17,13 +18,13 @@ for name in JWT_SECRET BOOTSTRAP_ADMIN_PASSWORD ENCRYPTION_KEY GARAGE_RPC_SECRET
   fi
 done
 
-if [[ -L da/.env || -L da/secrets ]]; then
+if [[ -L "$SHARED_APP_DIR/.env" || -L "$SHARED_APP_DIR/secrets" ]]; then
   echo "Refusing symlinked secret paths." >&2
   exit 1
 fi
-mkdir -p da/secrets
-chmod 700 da/secrets
-temporary=$(mktemp -d da/secrets/.release.XXXXXX)
+mkdir -p "$SHARED_APP_DIR/secrets"
+chmod 700 "$SHARED_APP_DIR/secrets"
+temporary=$(mktemp -d "$SHARED_APP_DIR/secrets/.release.XXXXXX")
 files=(.env jwt_secret bootstrap_admin_password encryption_key garage_rpc_secret garage_access_key \
   garage_secret_key garage_credentials grafana_user grafana_password discord_webhook_url store_information_initial_data \
   smtp_password mailpit_smtp_auth)
@@ -56,27 +57,29 @@ done
 
 for file in "${files[@]}"; do
   [[ "$file" == .env ]] && continue
-  if [[ -L da/secrets/$file ]]; then
+  if [[ -L "$SHARED_APP_DIR/secrets/$file" ]]; then
     echo "Refusing symlinked secret: $file" >&2
     exit 1
   fi
 done
 
 for file in encryption_key garage_rpc_secret garage_access_key garage_secret_key grafana_user grafana_password; do
-  if [[ -f da/secrets/$file ]] && ! cmp -s "da/secrets/$file" "$temporary/$file"; then
+  if [[ -f "$SHARED_APP_DIR/secrets/$file" ]] &&
+    ! cmp -s "$SHARED_APP_DIR/secrets/$file" "$temporary/$file"; then
     echo "$file differs from the VPS; a separate rotation is required." >&2
     exit 1
   fi
 done
 
 # Preserve the existing keys when migrating from the old Compose env file.
-if [[ -f da/.env ]]; then
+if [[ -f "$SHARED_APP_DIR/.env" ]]; then
   for pair in ENCRYPTION_KEY:encryption_key GARAGE_RPC_SECRET:garage_rpc_secret \
     GARAGE_DEFAULT_ACCESS_KEY:garage_access_key GARAGE_DEFAULT_SECRET_KEY:garage_secret_key; do
     name=${pair%%:*}
     file=${pair#*:}
-    if grep -Eq "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" da/.env; then
-      previous=$(env -u "$name" docker compose --env-file da/.env -f infra/compose.release.yaml config --environment |
+    if grep -Eq "^[[:space:]]*(export[[:space:]]+)?${name}[[:space:]]*=" "$SHARED_APP_DIR/.env"; then
+      previous=$(env -u "$name" docker compose --env-file "$SHARED_APP_DIR/.env" \
+        -f "$COMPOSE_FILE" --project-directory "$RELEASE_DIR/infra" config --environment |
         sed -n "s/^${name}=//p")
       if [[ -z "$previous" || "$previous" != "$(cat "$temporary/$file")" ]]; then
         echo "$name differs from the VPS; a separate rotation is required." >&2
@@ -88,8 +91,8 @@ fi
 
 # Mailpit SMTP password: generated once on the VPS, then kept so the running
 # Mailpit (which reads its auth file at startup) and the API stay in sync.
-if [[ -s da/secrets/smtp_password ]]; then
-  cp da/secrets/smtp_password "$temporary/smtp_password"
+if [[ -s "$SHARED_APP_DIR/secrets/smtp_password" ]]; then
+  cp "$SHARED_APP_DIR/secrets/smtp_password" "$temporary/smtp_password"
 else
   head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$temporary/smtp_password"
 fi
@@ -97,7 +100,8 @@ printf 'ocazbike:%s\n' "$(cat "$temporary/smtp_password")" > "$temporary/mailpit
 
 printf '[default]\naws_access_key_id = %s\naws_secret_access_key = %s\n' \
   "$(cat "$temporary/garage_access_key")" "$(cat "$temporary/garage_secret_key")" > "$temporary/garage_credentials"
-docker compose --env-file "$temporary/.env" -f infra/compose.release.yaml config --quiet
+docker compose --env-file "$temporary/.env" -f "$COMPOSE_FILE" \
+  --project-directory "$RELEASE_DIR/infra" config --quiet
 chmod 600 "$temporary/.env"
 chmod 644 "$temporary/garage_rpc_secret"
 chmod 644 "$temporary/garage_access_key"
@@ -113,8 +117,8 @@ chmod 644 "$temporary/jwt_secret"
 chmod 644 "$temporary/smtp_password"
 chmod 644 "$temporary/mailpit_smtp_auth"
 for file in "${files[@]}"; do
-  if [[ "$file" == .env ]]; then mv "$temporary/$file" da/.env
-  else mv "$temporary/$file" "da/secrets/$file"
+  if [[ "$file" == .env ]]; then mv "$temporary/$file" "$SHARED_APP_DIR/.env"
+  else mv "$temporary/$file" "$SHARED_APP_DIR/secrets/$file"
   fi
 done
 echo "Release secrets installed without displaying their values."

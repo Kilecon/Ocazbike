@@ -3,8 +3,8 @@ import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { storeInformation as storeInformationTable } from "../../../../shared/database/schema/storeInformation";
 import { measureSequentialBatches } from "../../../../tests-helpers/sequentialPerformance";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
+import { EMPTY_STORE_INFORMATION } from "../../domain/storeInformation";
 import { DrizzleStoreInformationRepository } from "../../infrastructure/DrizzleStoreInformationRepository";
-import { EMPTY_STORE_INFORMATION } from "../../model";
 
 const SAMPLE_COUNT = 25;
 const OPERATIONS_PER_SAMPLE = 10;

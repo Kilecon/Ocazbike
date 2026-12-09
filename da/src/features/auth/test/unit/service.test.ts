@@ -1,4 +1,5 @@
 import { describe, expect, it, spyOn } from "bun:test";
+import { LoginRateLimiter } from "../../application/loginRateLimiter";
 import {
   DuplicateUserError,
   ForbiddenRoleError,
@@ -12,8 +13,7 @@ import {
   UserAlreadyActivatedError,
   UserAlreadyDeactivatedError,
   UserNotFoundError,
-} from "../../errors";
-import { LoginRateLimiter } from "../../loginRateLimiter";
+} from "../../domain/errors";
 import { createAuthFixture, makeUser, requireTestValue } from "./helpers";
 
 describe("AuthService.login", () => {
@@ -289,7 +289,7 @@ describe("AuthService user operations", () => {
 
   it("creates normalized users with defaults and never returns password hashes", async () => {
     const fixture = createAuthFixture([]);
-    const user = await fixture.service.createUser({
+    const user = await fixture.team.createUser({
       email: "  New.User@Example.COM ",
       firstname: " New ",
       lastname: " Person ",
@@ -359,7 +359,7 @@ describe("AuthService user operations", () => {
     ] as const;
     for (const [input, error] of invalidInputs) {
       const fixture = createAuthFixture([]);
-      await expect(fixture.service.createUser(input)).rejects.toBeInstanceOf(
+      await expect(fixture.team.createUser(input)).rejects.toBeInstanceOf(
         error,
       );
       expect(fixture.users.create).not.toHaveBeenCalled();
@@ -367,7 +367,7 @@ describe("AuthService user operations", () => {
 
     const duplicate = createAuthFixture();
     await expect(
-      duplicate.service.createUser({
+      duplicate.team.createUser({
         email: " ADMIN@example.com ",
         firstname: "New",
         lastname: "User",
@@ -382,7 +382,7 @@ describe("AuthService user operations", () => {
       makeUser({ id: 2, email: "second@example.com", role: "Subadmin" }),
       makeUser({ id: 3, email: "inactive@example.com", isActive: false }),
     ]);
-    const page = await fixture.service.listUsers(false, 2, 1);
+    const page = await fixture.team.listUsers(false, 2, 1);
     expect(fixture.users.list).toHaveBeenCalledWith(false, 1, 1, undefined);
     expect(page).toHaveLength(1);
     expect(page[0]).toMatchObject({ id: 2, email: "second@example.com" });
@@ -395,7 +395,7 @@ describe("AuthService user operations", () => {
       makeUser({ id: 2, email: "other@example.com", isActive: true }),
       makeUser({ id: 3, email: "inactive@example.com", isActive: false }),
     ]);
-    await fixture.service.deactivateUser(2, 1);
+    await fixture.team.deactivateUser(2, 1);
     expect(fixture.userRecords.get(2)?.isActive).toBe(false);
     expect(fixture.users.setActive).toHaveBeenCalledWith(
       2,
@@ -404,7 +404,7 @@ describe("AuthService user operations", () => {
     );
     expect(fixture.sessions.revokeAllForUser).toHaveBeenCalledWith(2);
 
-    await fixture.service.activateUser(3, 1);
+    await fixture.team.activateUser(3, 1);
     expect(fixture.userRecords.get(3)?.isActive).toBe(true);
     expect(fixture.users.setActive).toHaveBeenCalledWith(
       3,
@@ -418,22 +418,22 @@ describe("AuthService user operations", () => {
       makeUser(),
       makeUser({ id: 2, email: "inactive@example.com", isActive: false }),
     ]);
-    await expect(fixture.service.deactivateUser(1, 1)).rejects.toBeInstanceOf(
+    await expect(fixture.team.deactivateUser(1, 1)).rejects.toBeInstanceOf(
       ForbiddenRoleError,
     );
-    await expect(fixture.service.activateUser(1, 1)).rejects.toBeInstanceOf(
+    await expect(fixture.team.activateUser(1, 1)).rejects.toBeInstanceOf(
       ForbiddenRoleError,
     );
-    await expect(fixture.service.deactivateUser(99, 1)).rejects.toBeInstanceOf(
+    await expect(fixture.team.deactivateUser(99, 1)).rejects.toBeInstanceOf(
       UserNotFoundError,
     );
-    await expect(fixture.service.activateUser(99, 1)).rejects.toBeInstanceOf(
+    await expect(fixture.team.activateUser(99, 1)).rejects.toBeInstanceOf(
       UserNotFoundError,
     );
-    await expect(fixture.service.deactivateUser(2, 1)).rejects.toBeInstanceOf(
+    await expect(fixture.team.deactivateUser(2, 1)).rejects.toBeInstanceOf(
       UserAlreadyDeactivatedError,
     );
-    await expect(fixture.service.activateUser(1, 2)).rejects.toBeInstanceOf(
+    await expect(fixture.team.activateUser(1, 2)).rejects.toBeInstanceOf(
       UserAlreadyActivatedError,
     );
   });
@@ -477,5 +477,76 @@ describe("AuthService user operations", () => {
     );
     expect(fixture.userRecords.get(1)?.mustChangePassword).toBe(false);
     nowSpy.mockRestore();
+  });
+});
+
+describe("AuthService account security", () => {
+  it("compares a password hash even for unknown emails", async () => {
+    const fixture = createAuthFixture([]);
+    await expect(
+      fixture.service.login("nobody@example.com", "guess"),
+    ).rejects.toBeInstanceOf(InvalidCredentialsError);
+    expect(fixture.passwords.compare).toHaveBeenCalledTimes(1);
+  });
+
+  it("signs every session out on password change and opens a new one", async () => {
+    const fixture = createAuthFixture();
+    const before = await fixture.service.login(
+      "admin@example.com",
+      "valid-password",
+    );
+    const tokens = await fixture.service.changePassword(
+      1,
+      "valid-password",
+      "long-new-password",
+    );
+    expect(fixture.sessions.deleteAllForUser).toHaveBeenCalledWith(1);
+    await expect(
+      fixture.service.refresh(before.refreshToken),
+    ).rejects.toBeInstanceOf(InvalidAuthTokenError);
+    expect((await fixture.service.refresh(tokens.refreshToken)).user.id).toBe(
+      1,
+    );
+  });
+
+  it("changes the role of another user only", async () => {
+    const fixture = createAuthFixture([
+      makeUser(),
+      makeUser({ id: 2, email: "sub@example.com", role: "Subadmin" }),
+    ]);
+    await fixture.team.changeRole(2, "Admin", 1);
+    expect(fixture.users.setRole).toHaveBeenCalledWith(
+      2,
+      "Admin",
+      expect.any(Number),
+    );
+    await expect(
+      fixture.team.changeRole(1, "Subadmin", 1),
+    ).rejects.toBeInstanceOf(ForbiddenRoleError);
+    await expect(fixture.team.changeRole(2, "Owner", 1)).rejects.toBeInstanceOf(
+      InvalidRoleError,
+    );
+    await expect(
+      fixture.team.changeRole(99, "Admin", 1),
+    ).rejects.toBeInstanceOf(UserNotFoundError);
+  });
+
+  it("resets another user's password, to be changed, and signs them out", async () => {
+    const fixture = createAuthFixture([
+      makeUser(),
+      makeUser({ id: 2, email: "sub@example.com", role: "Subadmin" }),
+    ]);
+    await fixture.team.resetPassword(2, "temporary-password", 1);
+    expect(fixture.userRecords.get(2)).toMatchObject({
+      passwordHash: "hash:temporary-password",
+      mustChangePassword: true,
+    });
+    expect(fixture.sessions.deleteAllForUser).toHaveBeenCalledWith(2);
+    await expect(
+      fixture.team.resetPassword(1, "temporary-password", 1),
+    ).rejects.toBeInstanceOf(ForbiddenRoleError);
+    await expect(
+      fixture.team.resetPassword(2, "short", 1),
+    ).rejects.toBeInstanceOf(InvalidPasswordError);
   });
 });

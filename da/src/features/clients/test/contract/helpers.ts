@@ -7,14 +7,9 @@ import {
 } from "../../../../tests-helpers/inMemoryAuthRepositories";
 import { jsonBody as json } from "../../../../tests-helpers/jsonBody";
 import { createTestRequest } from "../../../../tests-helpers/testRequest";
-import { loadAuthConfig } from "../../../auth/config";
-import type { IBillingDocumentRepository } from "../../../billing/IBillingDocumentRepository";
-import { emptyOperationCounts } from "../../../billing/IBillingDocumentRepository";
-import type {
-  ClientRecord,
-  CreateClientInput,
-  IClientRepository,
-} from "../../IClientRepository";
+import { loadAuthConfig } from "../../../auth/infrastructure/config";
+import type { ClientRepository } from "../../application/ports";
+import type { ClientData, ClientRecord } from "../../domain/client";
 
 const config = loadAuthConfig({
   JWT_SECRET: "c".repeat(32), // NOSONAR -- test-only JWT secret
@@ -22,25 +17,14 @@ const config = loadAuthConfig({
   BCRYPT_ROUNDS: "4",
 });
 
-class ContractClients implements IClientRepository {
+class ContractClients implements ClientRepository {
   readonly values: ClientRecord[] = [];
 
-  async create(input: CreateClientInput, actorUserId: number) {
+  async create(data: ClientData, actorUserId: number) {
     const timestamp = Date.now();
-    const professional = input.isProfessional === true ? input : undefined;
     const client: ClientRecord = {
       id: this.values.length + 1,
-      firstname: input.firstname,
-      lastname: input.lastname,
-      email: input.email?.trim() ?? "",
-      phonenumber: input.phonenumber?.trim() ?? "",
-      address: input.address ?? null,
-      addressComplement: input.addressComplement ?? null,
-      identityCardNumber: input.identityCardNumber?.trim() || null,
-      privatenote: input.privatenote ?? null,
-      isProfessional: Boolean(professional),
-      siret: professional?.siret?.trim() || null,
-      companyName: professional?.companyName?.trim() || null,
+      ...data,
       modifiedByUserId: actorUserId,
       lastModificationMs: timestamp,
       createdAtMs: timestamp,
@@ -49,12 +33,12 @@ class ContractClients implements IClientRepository {
     return client;
   }
 
-  async update(id: number, input: CreateClientInput, actorUserId: number) {
+  async update(id: number, data: ClientData, actorUserId: number) {
     const index = this.values.findIndex((client) => client.id === id);
     if (index < 0) return null;
 
     const previous = this.values[index];
-    const updated = await this.create(input, actorUserId);
+    const updated = await this.create(data, actorUserId);
     this.values.pop();
     const result = {
       ...updated,
@@ -106,32 +90,6 @@ export function createHarness() {
     { defaultActiveOnly: true },
   );
   const clients = new ContractClients();
-  const billingDocuments: IBillingDocumentRepository = {
-    async countOperations() {
-      return emptyOperationCounts();
-    },
-    async listOperations() {
-      return { operations: [], page: 1, limit: 20, total: 0 };
-    },
-    async getOperation() {
-      return null;
-    },
-    async createOperation() {
-      return null;
-    },
-    async acceptQuote() {
-      return null;
-    },
-    async rejectQuote() {
-      return null;
-    },
-    async completeOperation() {
-      return null;
-    },
-    async payOperation() {
-      return null;
-    },
-  };
   const app = createApp(config, {
     users,
     sessions: new InMemoryRefreshSessionRepository(),
@@ -140,7 +98,6 @@ export function createHarness() {
       compare: async (value, hash) => value === hash,
     },
     clients,
-    billingDocuments,
   });
 
   const request = createTestRequest(app, config.appId);

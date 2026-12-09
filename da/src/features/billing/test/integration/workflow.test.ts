@@ -1,10 +1,13 @@
 import { describe, expect, it } from "bun:test";
+import { ok } from "node:assert/strict";
 import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { sortFrenchStrings } from "../../../../shared/sort";
 import { accessTokenFrom } from "../../../../tests-helpers/authCookies";
-import type { BillingOperationRecord } from "../../IBillingDocumentRepository";
-import { BillingOperationInputError } from "../../IBillingDocumentRepository";
-import { DrizzleBillingDocumentRepository } from "../../infrastructure/DrizzleBillingDocumentRepository";
+import { normalizeClient } from "../../../clients/domain/client";
+import type { OperationRecord } from "../../application/views";
+import { BillingOperationInputError } from "../../domain/errors";
+import { DrizzleOperationRepository } from "../../infrastructure/DrizzleOperationRepository";
+import { operationWorkflow } from "../fakes/operationWorkflow";
 import { createBillingIntegrationFixture as createClientIntegrationFixture } from "./helpers";
 
 describe("billing operation persistence", () => {
@@ -13,11 +16,19 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const other = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "other@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "other@example.com",
+        }),
         fixture.admin.id,
       );
       const headers = {
@@ -28,7 +39,7 @@ describe("billing operation persistence", () => {
           for (const clientId of [client.id, other.id]) {
             fixture.database.sqlite
               .query(
-                "INSERT INTO billing_documents (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
+                "INSERT INTO operations (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
               )
               .run(clientId, type, 1000 + i, i % 2 ? "paid" : "cancelled");
           }
@@ -62,7 +73,7 @@ describe("billing operation persistence", () => {
         for (const status of ["pending", "in_progress"]) {
           fixture.database.sqlite
             .query(
-              "INSERT INTO billing_documents (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
+              "INSERT INTO operations (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
             )
             .run(client.id, type, 2000, status);
         }
@@ -99,15 +110,19 @@ describe("billing operation persistence", () => {
       try {
         await fixture.reset();
         const client = await fixture.clients.create(
-          {
+          normalizeClient({
             firstname: "Élodie",
             lastname: "Martin",
             email: "elodie@example.com",
-          },
+          }),
           fixture.admin.id,
         );
         const other = await fixture.clients.create(
-          { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+          normalizeClient({
+            firstname: "Ada",
+            lastname: "Lovelace",
+            email: "ada@example.com",
+          }),
           fixture.admin.id,
         );
         const headers = {
@@ -123,7 +138,7 @@ describe("billing operation persistence", () => {
           for (const id of [client.id, other.id]) {
             fixture.database.sqlite
               .query(
-                "INSERT INTO billing_documents (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
+                "INSERT INTO operations (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
               )
               .run(id, type, Date.now(), status);
           }
@@ -201,7 +216,11 @@ describe("billing operation persistence", () => {
         await (await fixture.request("/operations/counts", { headers })).json(),
       ).toEqual(empty);
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       for (const type of ["repair", "sale", "purchase", "rental"]) {
@@ -211,21 +230,35 @@ describe("billing operation persistence", () => {
           "payment_pending",
           "paid",
           "cancelled",
-          "created",
-          "accepted",
-          "completed",
         ]) {
           const copies =
             status === "pending" ? 51 : status === "in_progress" ? 2 : 1;
           for (let i = 0; i < copies; i += 1) {
             fixture.database.sqlite
               .query(
-                "INSERT INTO billing_documents (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
+                "INSERT INTO operations (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
               )
               .run(client.id, type, Date.now(), status);
           }
         }
       }
+      for (const [type, status] of [
+        ["repair", "completed"],
+        ["bike", "pending"],
+      ]) {
+        expect(() =>
+          fixture.database.sqlite
+            .query(
+              "INSERT INTO operations (client_id, type, date_ms, status) VALUES (?, ?, ?, ?)",
+            )
+            .run(client.id, type, Date.now(), status),
+        ).toThrow("CHECK constraint failed");
+      }
+      expect(() =>
+        fixture.database.sqlite
+          .query("UPDATE operations SET status = 'completed'")
+          .run(),
+      ).toThrow("CHECK constraint failed: operations_status_check");
       const response = await fixture.request("/operations/counts", { headers });
       expect(response.status).toBe(200);
       const counts = await response.json();
@@ -238,7 +271,7 @@ describe("billing operation persistence", () => {
       }
       fixture.database.sqlite
         .query(
-          "UPDATE billing_documents SET status = 'paid' WHERE type = 'sale' AND status = 'payment_pending'",
+          "UPDATE operations SET status = 'paid' WHERE type = 'sale' AND status = 'payment_pending'",
         )
         .run();
       expect(
@@ -261,7 +294,11 @@ describe("billing operation persistence", () => {
       try {
         await fixture.reset();
         const client = await fixture.clients.create(
-          { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+          normalizeClient({
+            firstname: "Ada",
+            lastname: "Lovelace",
+            email: "ada@example.com",
+          }),
           fixture.admin.id,
         );
         const headers = {
@@ -332,18 +369,23 @@ describe("billing operation persistence", () => {
       try {
         await fixture.reset();
         const client = await fixture.clients.create(
-          { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+          normalizeClient({
+            firstname: "Ada",
+            lastname: "Lovelace",
+            email: "ada@example.com",
+          }),
           fixture.admin.id,
         );
-        const repository = new DrizzleBillingDocumentRepository(
+        const repository = new DrizzleOperationRepository(
           fixture.database.database,
           new DataProtector(Buffer.alloc(32, 31)),
           fixture.clients,
         );
+        const workflow = operationWorkflow(repository);
         const login = await fixture.login();
         const headers = { Cookie: `access_token=${accessTokenFrom(login)}` };
         for (const createQuote of [true, false]) {
-          const operation = await repository.createOperation({
+          const operation = await workflow.open({
             clientId: client.id,
             type,
             createQuote,
@@ -363,14 +405,14 @@ describe("billing operation persistence", () => {
             ],
           });
           if (!operation) throw new Error("Operation was not created");
-          if (createQuote) await repository.acceptQuote(operation.id);
+          if (createQuote) await workflow.acceptQuote(operation.id);
           const before = await repository.getOperation(operation.id);
           fixture.database.sqlite.run(
-            "CREATE TRIGGER fail_nonzero_invoice BEFORE INSERT ON billing_invoices BEGIN SELECT RAISE(ABORT, 'Invoice creation failed'); END;",
+            "CREATE TRIGGER fail_nonzero_invoice BEFORE INSERT ON invoices BEGIN SELECT RAISE(ABORT, 'Invoice creation failed'); END;",
           );
-          await expect(
-            repository.completeOperation(operation.id),
-          ).rejects.toThrow("Invoice creation failed");
+          await expect(workflow.complete(operation.id)).rejects.toThrow(
+            "Invoice creation failed",
+          );
           expect(await repository.getOperation(operation.id)).toEqual(before);
           fixture.database.sqlite.run("DROP TRIGGER fail_nonzero_invoice");
           const response = await fixture.request(
@@ -392,7 +434,7 @@ describe("billing operation persistence", () => {
             paymentMethod: null,
             paidAt: null,
           });
-          expect(invoice.payload.lines[0].total).toBe("60");
+          expect(invoice.payload.lines[0].total).toBe("60.00");
           expect(completed).toMatchObject(
             (await repository.getOperation(operation.id)) ?? {},
           );
@@ -420,7 +462,11 @@ describe("billing operation persistence", () => {
       try {
         await fixture.reset();
         const client = await fixture.clients.create(
-          { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+          normalizeClient({
+            firstname: "Ada",
+            lastname: "Lovelace",
+            email: "ada@example.com",
+          }),
           fixture.admin.id,
         );
         const login = await fixture.login();
@@ -614,23 +660,24 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        {
+        normalizeClient({
           firstname: "Ada",
           lastname: "Lovelace",
           email: "ada@example.com",
           phonenumber: "06 00 00 00 00",
-        },
+        }),
         fixture.admin.id,
       );
-      const repository = new DrizzleBillingDocumentRepository(
+      const repository = new DrizzleOperationRepository(
         fixture.database.database,
         new DataProtector(Buffer.alloc(32, 31)),
         fixture.clients,
       );
+      const workflow = operationWorkflow(repository);
       const date = "2026-10-01T12:00:00Z";
-      const operations: BillingOperationRecord[] = [];
+      const operations: OperationRecord[] = [];
       for (const total of ["60.00", "0.00"]) {
-        const operation = await repository.createOperation({
+        const operation = await workflow.open({
           clientId: client.id,
           type: "repair",
           createQuote: true,
@@ -650,6 +697,8 @@ describe("billing operation persistence", () => {
         if (!operation) throw new Error("Operation was not created");
         operations.push(operation);
       }
+      const firstId = operations[0]?.id;
+      if (firstId === undefined) throw new Error("Operations were not created");
       const login = await fixture.login();
       const headers = { Cookie: `access_token=${accessTokenFrom(login)}` };
       const list = async () => {
@@ -683,12 +732,11 @@ describe("billing operation persistence", () => {
           expect(document).not.toHaveProperty("payload");
         }
       }
-      await repository.acceptQuote(operations[0]!.id);
-      for (const operation of operations)
-        await repository.completeOperation(operation.id);
+      await workflow.acceptQuote(firstId);
+      for (const operation of operations) await workflow.complete(operation.id);
       const awaitingPayment = await list();
       const awaiting = awaitingPayment.operations.find(
-        (operation: { id: number }) => operation.id === operations[0]!.id,
+        (operation: { id: number }) => operation.id === firstId,
       );
       expect(awaiting.serviceEndAt).toBe(Date.parse("2026-10-03T12:00:00Z"));
       expect(awaiting.closedAt).toBeNull();
@@ -697,7 +745,7 @@ describe("billing operation persistence", () => {
           (document: { kind: string }) => document.kind === "invoice",
         ).status,
       ).toBe("unpaid");
-      const paid = await repository.payOperation(operations[0]!.id, "card");
+      const paid = await workflow.recordPayment(firstId, "card");
       const settled = await list();
       for (const operation of settled.operations) {
         const invoice = operation.snapshots.find(
@@ -716,7 +764,7 @@ describe("billing operation persistence", () => {
           (operation: { id: number }) => operation.id === paid?.id,
         )?.closedAt,
       ).toBe(paid?.paidAt);
-      const detail = await fixture.request(`/operations/${operations[0]!.id}`, {
+      const detail = await fixture.request(`/operations/${firstId}`, {
         headers,
       });
       const full = await detail.json();
@@ -731,10 +779,10 @@ describe("billing operation persistence", () => {
         page: 2,
         limit: 1,
         total: 2,
-        operations: [{ id: operations[0]!.id }],
+        operations: [{ id: firstId }],
       });
 
-      const rental = await repository.createOperation({
+      const rental = await workflow.open({
         clientId: client.id,
         type: "rental",
         date,
@@ -756,100 +804,6 @@ describe("billing operation persistence", () => {
     }
   });
 
-  it("keeps legacy documents in place without copying or rewriting their JSON", async () => {
-    const fixture = createClientIntegrationFixture(
-      "billing-legacy-no-migration",
-    );
-    try {
-      await fixture.reset();
-      const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
-        fixture.admin.id,
-      );
-      const protector = new DataProtector(Buffer.alloc(32, 31));
-      const repository = new DrizzleBillingDocumentRepository(
-        fixture.database.database,
-        protector,
-        fixture.clients,
-      );
-      const operation = await repository.createOperation({
-        clientId: client.id,
-        type: "repair",
-        date: "2026-10-31T12:00:00Z",
-        lines: [
-          {
-            description: "Révision",
-            quantity: "1",
-            unitPrice: "50",
-            vatRate: "20",
-            total: "60",
-          },
-        ],
-      });
-      if (!operation) throw new Error("Operation was not created");
-      const salt = protector.createSalt();
-      const payload = {
-        documentNumber: "DEV-LEGACY",
-        documentKind: "quote",
-        status: "pending",
-        paymentStatus: "unpaid",
-        client: operation.client,
-        lines: operation.lines,
-      };
-      const encryptedPayload = protector
-        .createFieldProtector(salt)
-        .encrypt(JSON.stringify(payload));
-      fixture.database.sqlite
-        .query(
-          "INSERT INTO billing_document_snapshots (billing_document_id, kind, status, encrypted_payload, encryption_salt, created_at_ms, updated_at_ms) VALUES (?, 'quote', 'pending', ?, ?, ?, ?)",
-        )
-        .run(
-          operation.id,
-          encryptedPayload,
-          salt.toString("base64url"),
-          Date.now(),
-          Date.now(),
-        );
-      fixture.database.sqlite
-        .query("UPDATE billing_documents SET status = 'pending' WHERE id = ?")
-        .run(operation.id);
-      expect(
-        (await repository.getOperation(operation.id))?.snapshots[0]?.payload,
-      ).toEqual(payload);
-      expect(
-        fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_quotes")
-          .get(),
-      ).toEqual({ total: 0 });
-      await repository.acceptQuote(operation.id);
-      await repository.completeOperation(operation.id);
-      const invoiced = await repository.getOperation(operation.id);
-      expect(
-        invoiced?.snapshots.find(({ kind }) => kind === "invoice")?.payload,
-      ).not.toHaveProperty("status");
-      await repository.payOperation(operation.id, "card");
-      expect(
-        fixture.database.sqlite
-          .query(
-            "SELECT encrypted_payload, status FROM billing_document_snapshots WHERE billing_document_id = ?",
-          )
-          .get(operation.id),
-      ).toEqual({ encrypted_payload: encryptedPayload, status: "accepted" });
-      expect(
-        fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_quotes")
-          .get(),
-      ).toEqual({ total: 0 });
-      expect(
-        fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_invoices")
-          .get(),
-      ).toEqual({ total: 1 });
-    } finally {
-      fixture.cleanup();
-    }
-  });
-
   it("accepts zero quotes and invoices only on completion, rolling back invoice failures", async () => {
     const fixture = createClientIntegrationFixture(
       "billing-zero-quote-creation",
@@ -857,7 +811,11 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const login = await fixture.login();
@@ -902,14 +860,15 @@ describe("billing operation persistence", () => {
       });
       expect(await persisted.json()).toEqual(operation);
       fixture.database.sqlite.run(
-        "CREATE TRIGGER fail_zero_invoice BEFORE INSERT ON billing_invoices BEGIN SELECT RAISE(ABORT, 'Invoice creation failed'); END;",
+        "CREATE TRIGGER fail_zero_invoice BEFORE INSERT ON invoices BEGIN SELECT RAISE(ABORT, 'Invoice creation failed'); END;",
       );
-      const repository = new DrizzleBillingDocumentRepository(
+      const repository = new DrizzleOperationRepository(
         fixture.database.database,
         new DataProtector(Buffer.alloc(32, 31)),
         fixture.clients,
       );
-      await expect(repository.completeOperation(operation.id)).rejects.toThrow(
+      const workflow = operationWorkflow(repository);
+      await expect(workflow.complete(operation.id)).rejects.toThrow(
         "Invoice creation failed",
       );
       expect(await repository.getOperation(operation.id)).toMatchObject({
@@ -918,17 +877,17 @@ describe("billing operation persistence", () => {
       });
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_documents")
+          .query("SELECT count(*) AS total FROM operations")
           .get(),
       ).toEqual({ total: 1 });
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_lines")
+          .query("SELECT count(*) AS total FROM operation_lines")
           .get(),
       ).toEqual({ total: 1 });
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_quotes")
+          .query("SELECT count(*) AS total FROM quotes")
           .get(),
       ).toEqual({ total: 1 });
       fixture.database.sqlite.run("DROP TRIGGER fail_zero_invoice");
@@ -969,7 +928,11 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const login = await fixture.login();
@@ -1061,7 +1024,11 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const login = await fixture.login();
@@ -1259,7 +1226,7 @@ describe("billing operation persistence", () => {
       expect(invalid.status).toBe(400);
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_documents")
+          .query("SELECT count(*) AS total FROM operations")
           .get(),
       ).toEqual({ total: 5 });
     } finally {
@@ -1272,7 +1239,11 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        { firstname: "Ada", lastname: "Lovelace", email: "ada@example.com" },
+        normalizeClient({
+          firstname: "Ada",
+          lastname: "Lovelace",
+          email: "ada@example.com",
+        }),
         fixture.admin.id,
       );
       const login = await fixture.login();
@@ -1341,31 +1312,30 @@ describe("billing operation persistence", () => {
             : "INVALID_QUOTE",
         );
       }
-      const repository = new DrizzleBillingDocumentRepository(
-        fixture.database.database,
-        new DataProtector(Buffer.alloc(32, 30)),
-        fixture.clients,
+      fixture.database.sqlite.run(
+        "CREATE TRIGGER fail_quote BEFORE INSERT ON quotes BEGIN SELECT RAISE(ABORT, 'Quote creation failed'); END;",
       );
       await expect(
-        repository.createOperation({
+        fixture.workflow.open({
           ...input,
           type: "repair",
           createQuote: true,
         }),
-      ).rejects.toThrow();
+      ).rejects.toThrow("Quote creation failed");
+      fixture.database.sqlite.run("DROP TRIGGER fail_quote");
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_documents")
+          .query("SELECT count(*) AS total FROM operations")
           .get(),
       ).toEqual({ total: 3 });
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_lines")
+          .query("SELECT count(*) AS total FROM operation_lines")
           .get(),
       ).toEqual({ total: 3 });
       expect(
         fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_quotes")
+          .query("SELECT count(*) AS total FROM quotes")
           .get(),
       ).toEqual({ total: 1 });
     } finally {
@@ -1378,7 +1348,7 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        {
+        normalizeClient({
           firstname: "Ada",
           lastname: "Lovelace",
           email: "ada@example.com",
@@ -1387,15 +1357,16 @@ describe("billing operation persistence", () => {
           isProfessional: false,
           siret: null,
           companyName: null,
-        },
+        }),
         fixture.admin.id,
       );
-      const repository = new DrizzleBillingDocumentRepository(
+      const repository = new DrizzleOperationRepository(
         fixture.database.database,
         new DataProtector(Buffer.alloc(32, 31)),
         fixture.clients,
       );
-      const operation = await repository.createOperation({
+      const workflow = operationWorkflow(repository);
+      const operation = await workflow.open({
         clientId: client.id,
         type: "repair",
         createQuote: true,
@@ -1421,20 +1392,20 @@ describe("billing operation persistence", () => {
       expect(pendingQuote?.status).toBe("pending");
       expect(pendingQuote?.snapshots[0]?.kind).toBe("quote");
       expect(pendingQuote?.snapshots[0]?.status).toBe("pending");
-      expect(pendingQuote.snapshots[0]?.payload.validUntil).toBe(
-        pendingQuote.snapshots[0]!.createdAt + 30 * 24 * 60 * 60 * 1000,
+      const quoteSnapshot = pendingQuote.snapshots[0];
+      if (!quoteSnapshot) throw new Error("Quote was not created");
+      expect(quoteSnapshot.payload.validUntil).toBe(
+        quoteSnapshot.createdAt + 30 * 24 * 60 * 60 * 1000,
       );
 
       const storedSnapshot = fixture.database.sqlite
-        .query(
-          "SELECT encrypted_payload FROM billing_quotes WHERE billing_document_id = ?",
-        )
+        .query("SELECT encrypted_payload FROM quotes WHERE operation_id = ?")
         .get(operationId) as { encrypted_payload: string };
       expect(storedSnapshot.encrypted_payload).not.toContain("Ada");
       expect(storedSnapshot.encrypted_payload).not.toContain("ada@example.com");
       expect(storedSnapshot.encrypted_payload).not.toContain("2 Rue Pas Ici");
 
-      const accepted = await repository.acceptQuote(operationId);
+      const accepted = await workflow.acceptQuote(operationId);
       expect(accepted?.status).toBe("in_progress");
       expect(accepted?.snapshots[0]?.status).toBe("accepted");
       expect(accepted?.snapshots[0]?.payload).toEqual(
@@ -1448,7 +1419,7 @@ describe("billing operation persistence", () => {
       );
       const acceptedStored = fixture.database.sqlite
         .query(
-          "SELECT encrypted_payload, encryption_salt, issued_at_ms, status_changed_at_ms, status FROM billing_quotes WHERE billing_document_id = ?",
+          "SELECT encrypted_payload, encryption_salt, issued_at_ms, status_changed_at_ms, status FROM quotes WHERE operation_id = ?",
         )
         .get(operationId) as {
         encrypted_payload: string;
@@ -1468,22 +1439,20 @@ describe("billing operation persistence", () => {
         "encrypted_payload = 'changed'",
         "encryption_salt = 'changed'",
         "issued_at_ms = issued_at_ms + 1",
-        "billing_document_id = billing_document_id + 1",
+        "operation_id = operation_id + 1",
       ]) {
         expect(() =>
           fixture.database.sqlite
-            .query(
-              `UPDATE billing_quotes SET ${assignment} WHERE billing_document_id = ?`,
-            )
+            .query(`UPDATE quotes SET ${assignment} WHERE operation_id = ?`)
             .run(operationId),
         ).toThrow("Quote content is immutable");
       }
-      expect(await repository.completeOperation(operationId)).toMatchObject({
+      expect(await workflow.complete(operationId)).toMatchObject({
         status: "payment_pending",
       });
       fixture.database.sqlite
         .query(
-          "UPDATE billing_lines SET description = 'changed after acceptance' WHERE billing_document_id = ?",
+          "UPDATE operation_lines SET description = 'changed after acceptance' WHERE operation_id = ?",
         )
         .run(operationId);
       const unpaidOperation = await repository.getOperation(operationId);
@@ -1500,7 +1469,7 @@ describe("billing operation persistence", () => {
       });
       const invoiceBeforePayment = fixture.database.sqlite
         .query(
-          "SELECT encrypted_payload, encryption_salt, issued_at_ms FROM billing_invoices WHERE billing_document_id = ?",
+          "SELECT encrypted_payload, encryption_salt, issued_at_ms FROM invoices WHERE operation_id = ?",
         )
         .get(operationId) as {
         encrypted_payload: string;
@@ -1508,24 +1477,22 @@ describe("billing operation persistence", () => {
         issued_at_ms: number;
       };
       expect(invoiceBeforePayment.encrypted_payload).not.toContain("Ada");
-      await expect(
-        repository.payOperation(operationId, "free"),
-      ).rejects.toThrow("requires a zero invoice total");
+      await expect(workflow.recordPayment(operationId, "free")).rejects.toThrow(
+        "requires a zero invoice total",
+      );
       expect(
         (await repository.getOperation(operationId))?.snapshots.find(
           ({ kind }) => kind === "invoice",
         )?.status,
       ).toBe("unpaid");
-      const paid = await repository.payOperation(operationId, "bank_transfer");
+      const paid = await workflow.recordPayment(operationId, "bank_transfer");
       expect(paid).toMatchObject({
         status: "paid",
         paymentMethod: "bank_transfer",
       });
       expect(paid).not.toHaveProperty("paymentStatus");
       expect(
-        fixture.database.sqlite
-          .query("PRAGMA table_info(billing_documents)")
-          .all(),
+        fixture.database.sqlite.query("PRAGMA table_info(operations)").all(),
       ).not.toContainEqual(expect.objectContaining({ name: "payment_status" }));
       const invoice = paid?.snapshots.find(({ kind }) => kind === "invoice");
       const invoiceLines = invoice?.payload.lines as
@@ -1538,7 +1505,7 @@ describe("billing operation persistence", () => {
       expect(invoice?.createdAt).toBe(unpaidInvoice?.createdAt);
       const paidInvoiceRow = fixture.database.sqlite
         .query(
-          "SELECT encrypted_payload, encryption_salt, issued_at_ms, paid_at_ms, status, payment_method FROM billing_invoices WHERE billing_document_id = ?",
+          "SELECT encrypted_payload, encryption_salt, issued_at_ms, paid_at_ms, status, payment_method FROM invoices WHERE operation_id = ?",
         )
         .get(operationId) as typeof invoiceBeforePayment & {
         paid_at_ms: number;
@@ -1557,59 +1524,47 @@ describe("billing operation persistence", () => {
         "encrypted_payload = 'changed'",
         "encryption_salt = 'changed'",
         "issued_at_ms = issued_at_ms + 1",
-        "billing_document_id = billing_document_id + 1",
+        "operation_id = operation_id + 1",
       ]) {
         expect(() =>
           fixture.database.sqlite
-            .query(
-              `UPDATE billing_invoices SET ${assignment} WHERE billing_document_id = ?`,
-            )
+            .query(`UPDATE invoices SET ${assignment} WHERE operation_id = ?`)
             .run(operationId),
         ).toThrow("Invoice content is immutable");
       }
       expect(() =>
         fixture.database.sqlite
-          .query(
-            "UPDATE billing_quotes SET status = 'invalid' WHERE billing_document_id = ?",
-          )
+          .query("UPDATE quotes SET status = 'invalid' WHERE operation_id = ?")
           .run(operationId),
       ).toThrow();
       expect(() =>
         fixture.database.sqlite
           .query(
-            "UPDATE billing_invoices SET status = 'pending' WHERE billing_document_id = ?",
+            "UPDATE invoices SET status = 'pending' WHERE operation_id = ?",
           )
           .run(operationId),
       ).toThrow();
       expect(() =>
         fixture.database.sqlite
-          .query(
-            "UPDATE billing_invoices SET paid_at_ms = NULL WHERE billing_document_id = ?",
-          )
+          .query("UPDATE invoices SET paid_at_ms = NULL WHERE operation_id = ?")
           .run(operationId),
       ).toThrow();
-      expect(
-        fixture.database.sqlite
-          .query("SELECT count(*) AS total FROM billing_document_snapshots")
-          .get(),
-      ).toEqual({ total: 0 });
       expect(invoiceLines?.[0]?.description).toBe("Révision");
 
-      const storedPayment = fixture.database.sqlite
-        .query(
-          "SELECT status, payment_method, paid_at_ms FROM billing_documents WHERE id = ?",
-        )
-        .get(operationId) as {
-        status: string;
-        payment_method: string;
-        paid_at_ms: number | null;
-      };
-      expect(storedPayment).toMatchObject({
+      // The invoice is the only record of the payment.
+      expect(
+        fixture.database.sqlite
+          .query("SELECT * FROM operations WHERE id = ?")
+          .get(operationId),
+      ).not.toHaveProperty("payment_method");
+      expect(paid).toMatchObject({
         status: "paid",
-        payment_method: "bank_transfer",
+        paymentMethod: "bank_transfer",
+        paidAt: paidInvoiceRow.paid_at_ms,
       });
-      expect(storedPayment.paid_at_ms).not.toBeNull();
-      expect(await repository.getOperation(operationId)).toEqual(paid);
+      const stored = await repository.getOperation(operationId);
+      ok(stored);
+      expect(paid).toMatchObject(stored);
       expect(
         fixture.database.sqlite.query("PRAGMA foreign_key_check").all(),
       ).toEqual([]);
@@ -1623,7 +1578,7 @@ describe("billing operation persistence", () => {
     try {
       await fixture.reset();
       const client = await fixture.clients.create(
-        {
+        normalizeClient({
           firstname: "Grace",
           lastname: "Hopper",
           email: "grace@example.com",
@@ -1631,17 +1586,18 @@ describe("billing operation persistence", () => {
           isProfessional: false,
           siret: null,
           companyName: null,
-        },
+        }),
         fixture.admin.id,
       );
-      const repository = new DrizzleBillingDocumentRepository(
+      const repository = new DrizzleOperationRepository(
         fixture.database.database,
         new DataProtector(Buffer.alloc(32, 31)),
         fixture.clients,
       );
+      const workflow = operationWorkflow(repository);
 
       await expect(
-        repository.createOperation({
+        workflow.open({
           clientId: client.id,
           type: "rental",
           date: "2026-10-27T12:00:00Z",
@@ -1649,7 +1605,7 @@ describe("billing operation persistence", () => {
         }),
       ).rejects.toBeInstanceOf(BillingOperationInputError);
 
-      const operation = await repository.createOperation({
+      const operation = await workflow.open({
         clientId: client.id,
         type: "sale",
         createQuote: true,
@@ -1665,9 +1621,9 @@ describe("billing operation persistence", () => {
         ],
       });
       if (!operation) throw new Error("Operation was not created");
-      await repository.acceptQuote(operation.id);
-      await repository.completeOperation(operation.id);
-      const paid = await repository.payOperation(operation.id, "cash");
+      await workflow.acceptQuote(operation.id);
+      await workflow.complete(operation.id);
+      const paid = await workflow.recordPayment(operation.id, "cash");
 
       expect(paid?.status).toBe("paid");
       expect(paid?.paymentMethod).toBe("cash");

@@ -3,7 +3,8 @@ import { DataProtector } from "../../../../shared/crypto/DataProtector";
 import { users } from "../../../../shared/database/schema/auth";
 import { measureSequentialBatches } from "../../../../tests-helpers/sequentialPerformance";
 import { createTestDatabase } from "../../../../tests-helpers/testDatabase";
-import type { CreateClientInput } from "../../IClientRepository";
+import type { CreateClientInput } from "../../domain/client";
+import { normalizeClient } from "../../domain/client";
 import { DrizzleClientRepository } from "../../infrastructure/DrizzleClientRepository";
 
 const SAMPLE_COUNT = 25;
@@ -31,6 +32,7 @@ beforeAll(async () => {
   const [actor] = await database.database
     .insert(users)
     .values({
+      emailLookupHash: crypto.randomUUID(),
       email: `clients-performance-${crypto.randomUUID()}@example.test`,
       encryptionSalt: crypto.randomUUID(),
       passwordHash: "performance-hash",
@@ -40,7 +42,7 @@ beforeAll(async () => {
 
   const clients = await Promise.all(
     Array.from({ length: 100 }, (_, index) =>
-      repository.create(makeInput(index), actorUserId),
+      repository.create(normalizeClient(makeInput(index)), actorUserId),
     ),
   );
   existingClientId = clients[0]?.id ?? 0;
@@ -55,7 +57,10 @@ describe("client repository SQLite performance", () => {
         operation: "create",
         ...(await measureSequentialBatches(
           async (index) => {
-            await repository.create(makeInput(100 + index), actorUserId);
+            await repository.create(
+              normalizeClient(makeInput(100 + index)),
+              actorUserId,
+            );
           },
           SAMPLE_COUNT,
           OPERATIONS_PER_SAMPLE,
@@ -72,7 +77,12 @@ describe("client repository SQLite performance", () => {
       {
         operation: "update",
         ...(await measureSequentialBatches(
-          () => repository.update(existingClientId, makeInput(0), actorUserId),
+          () =>
+            repository.update(
+              existingClientId,
+              normalizeClient(makeInput(0)),
+              actorUserId,
+            ),
           SAMPLE_COUNT,
           OPERATIONS_PER_SAMPLE,
         )),
