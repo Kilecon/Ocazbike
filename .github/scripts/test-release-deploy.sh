@@ -105,7 +105,8 @@ docker() {
         *) printf 'Unmatched Compose command: %s\n' "$args" >&2; return 2 ;;
       esac ;;
     'volume inspect')
-      [[ "$3" == infra_sqlite-data ]] ;;
+      local volume=$3
+      [[ "$volume" == infra_sqlite-data ]] ;;
     'run --rm')
       [[ " $* " == *' type=volume,source=infra_sqlite-data,target=/data,readonly '* ]] || return 2
       record_step schema || return 1

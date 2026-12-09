@@ -13,7 +13,7 @@ const PERCENT = 10_000n;
 
 function scaled(value: string, places: number, signed = false): bigint | null {
   const match = new RegExp(
-    `^(${signed ? "-?" : ""})(\\d+)(?:\\.(\\d{1,${places}}))?$`,
+    String.raw`^(${signed ? "-?" : ""})(\d+)(?:\.(\d{1,${places}}))?$`,
     "u",
   ).exec(value);
   if (!match) return null;

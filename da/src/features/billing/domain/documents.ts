@@ -39,7 +39,7 @@ export interface DocumentContent {
 /** What the document is about, as it stands when the document is issued. */
 export interface DocumentSubject {
   operationId: number;
-  type: OperationType | string;
+  type: OperationType;
   date: number;
   serviceStartAt: number | null;
   serviceEndAt: number | null;

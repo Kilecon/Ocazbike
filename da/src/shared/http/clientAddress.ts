@@ -23,9 +23,10 @@ function family(address: string): "ipv4" | "ipv6" | null {
  */
 export class TrustedProxies {
   private readonly list = new BlockList();
-  private empty = true;
+  private readonly empty: boolean;
 
   constructor(ranges = "") {
+    let empty = true;
     for (const range of ranges.split(",").map((value) => value.trim())) {
       if (!range) continue;
       const [address, prefix] = range.split("/");
@@ -41,8 +42,9 @@ export class TrustedProxies {
       }
       if (bits === null) this.list.addAddress(address, type);
       else this.list.addSubnet(address, bits, type);
-      this.empty = false;
+      empty = false;
     }
+    this.empty = empty;
   }
 
   trusts(address: string): boolean {
