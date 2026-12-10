@@ -10,6 +10,7 @@ docs.old/*
 
 .env
 /secrets/
+/logs/
 # dependencies
 /node_modules
 /.pnp

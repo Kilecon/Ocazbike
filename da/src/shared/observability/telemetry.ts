@@ -14,8 +14,8 @@ import { serviceName } from "./serviceName";
 type Environment = Record<string, string | undefined>;
 
 /**
- * Exports metrics (to Prometheus) and returns the plugin exporting traces (to
- * Tempo), both through the collector. Only the server starts telemetry: tests
+ * Exports metrics and returns the plugin exporting traces through the
+ * OpenTelemetry collector. Only the server starts telemetry: tests
  * and scripts export nothing.
  */
 export function startTelemetry(env: Environment) {
