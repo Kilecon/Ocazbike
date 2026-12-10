@@ -134,6 +134,11 @@ jobs:
             fi
             printf '%s=%s@%s\n' "$service" "$image" "$digest" >> "$GITHUB_OUTPUT"
           done
+          for service in api spa garage; do
+            image="ghcr.io/${GITHUB_REPOSITORY,,}-$service"
+            docker image tag "ocazbike-$service:release" "$image:release"
+            docker image push "$image:release"
+          done
 
       - name: Upload versioned deployment bundle
         env:
@@ -163,6 +168,7 @@ jobs:
           fi
           tar -czf "$bundle" -- \
             infra/compose.release.yaml \
+            infra/compose.observability.yaml \
             infra/compose.falco.yaml \
             infra/docker \
             infra/scripts/manage-release.sh \
@@ -183,15 +189,26 @@ jobs:
           GARAGE_RPC_SECRET: ${{ secrets.GARAGE_RPC_SECRET }}
           GARAGE_DEFAULT_ACCESS_KEY: ${{ secrets.GARAGE_DEFAULT_ACCESS_KEY }}
           GARAGE_DEFAULT_SECRET_KEY: ${{ secrets.GARAGE_DEFAULT_SECRET_KEY }}
-          GRAFANA_USER: ${{ secrets.GRAFANA_USER }}
-          GRAFANA_PASSWORD: ${{ secrets.GRAFANA_PASSWORD }}
+          OPENOBSERVE_ROOT_EMAIL: ${{ secrets.OPENOBSERVE_ROOT_EMAIL }}
+          OPENOBSERVE_ROOT_PASSWORD: ${{ secrets.OPENOBSERVE_ROOT_PASSWORD }}
+          OPENOBSERVE_S3_ACCESS_KEY: ${{ secrets.OPENOBSERVE_S3_ACCESS_KEY }}
+          OPENOBSERVE_S3_SECRET_KEY: ${{ secrets.OPENOBSERVE_S3_SECRET_KEY }}
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_URL }}
           STORE_INFORMATION_INITIAL_DATA: ${{ secrets.STORE_INFORMATION_INITIAL_DATA }}
+          BOOTSTRAP_ADMIN_EMAIL: ${{ vars.BOOTSTRAP_ADMIN_EMAIL || 'admin@example.com' }}
           SPA_API_URL: ${{ vars.SPA_API_URL }}
           CORS_ORIGIN: ${{ vars.CORS_ORIGIN }}
           SPA_APP_ID: ${{ vars.SPA_APP_ID || 'my-spa' }}
           MAILPIT_UI_PORT: ${{ vars.MAILPIT_UI_PORT || '8025' }}
           COOKIE_SECURE: "true"
+          OPENOBSERVE_RETENTION_DAYS: ${{ vars.OPENOBSERVE_RETENTION_DAYS || '7' }}
+          SMTP_HOST: ${{ vars.SMTP_HOST || 'mailpit' }}
+          SMTP_PORT: ${{ vars.SMTP_PORT || '1025' }}
+          SMTP_SECURE: ${{ vars.SMTP_SECURE || 'true' }}
+          SMTP_TLS_REJECT_UNAUTHORIZED: ${{ vars.SMTP_TLS_REJECT_UNAUTHORIZED || 'false' }}
+          SMTP_USER: ${{ vars.SMTP_USER || 'ocazbike' }}
+          SMTP_PASSWORD: ${{ secrets.SMTP_PASSWORD }}
+          SMTP_FROM: ${{ vars.SMTP_FROM || 'Ocazbike <noreply@ocazbike.local>' }}
         run: bash .github/scripts/prepare-release-secrets.sh
 
       - name: Deploy via SSH
@@ -209,7 +226,7 @@ jobs:
           key: ${{ secrets.VPS_SSH_KEY }}
           port: ${{ vars.VPS_SSH_PORT || 22 }}
           fingerprint: ${{ vars.VPS_HOST_FINGERPRINT }}
-          envs: DEPLOY_SHA,VPS_DIR,RELEASE_API_IMAGE,RELEASE_SPA_IMAGE,RELEASE_GARAGE_IMAGE,DEPLOY_FALCO,RELEASE_ENV_B64,JWT_SECRET_B64,BOOTSTRAP_ADMIN_PASSWORD_B64,ENCRYPTION_KEY_B64,GARAGE_RPC_SECRET_B64,GARAGE_DEFAULT_ACCESS_KEY_B64,GARAGE_DEFAULT_SECRET_KEY_B64,GRAFANA_USER_B64,GRAFANA_PASSWORD_B64,DISCORD_WEBHOOK_URL_B64,STORE_INFORMATION_INITIAL_DATA_B64
+          envs: DEPLOY_SHA,VPS_DIR,RELEASE_API_IMAGE,RELEASE_SPA_IMAGE,RELEASE_GARAGE_IMAGE,DEPLOY_FALCO,RELEASE_ENV_B64,JWT_SECRET_B64,BOOTSTRAP_ADMIN_PASSWORD_B64,ENCRYPTION_KEY_B64,GARAGE_RPC_SECRET_B64,GARAGE_DEFAULT_ACCESS_KEY_B64,GARAGE_DEFAULT_SECRET_KEY_B64,OPENOBSERVE_ROOT_EMAIL_B64,OPENOBSERVE_ROOT_PASSWORD_B64,OPENOBSERVE_S3_ACCESS_KEY_B64,OPENOBSERVE_S3_SECRET_KEY_B64,DISCORD_WEBHOOK_URL_B64,STORE_INFORMATION_INITIAL_DATA_B64,SMTP_PASSWORD_B64
           command_timeout: 25m
           script: |
             set -eu

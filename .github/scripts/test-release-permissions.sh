@@ -8,17 +8,26 @@ project="release-permissions-$(date +%s)-$$"
 resources_created=false
 secrets=(jwt_secret bootstrap_admin_password encryption_key discord_webhook_url \
   store_information_initial_data garage_rpc_secret garage_access_key garage_secret_key \
-  garage_credentials grafana_user grafana_password smtp_password mailpit_smtp_auth)
+  garage_credentials openobserve_env openobserve_authorization openobserve_s3_access_key \
+  openobserve_s3_secret_key smtp_password mailpit_smtp_auth)
 compose() {
   docker compose -p "$project" --env-file "$temporary/env" -f "$temporary/compose.json" "$@"
 }
 cleanup() {
+  local result=$?
   if [[ "$resources_created" == true ]]; then
+    if [[ "$result" != 0 ]]; then
+      compose logs --tail=80 otel-collector openobserve >&2
+    fi
     compose down --volumes --remove-orphans
     for service in api spa garage; do docker image rm "ocazbike-$service:$project"; done
   fi
   for secret in "${secrets[@]}"; do rm -f "$temporary/$secret"; done
-  rm -f "$temporary/env" "$temporary/compose.json" "$temporary/output"
+  rm -f "$temporary/env" "$temporary/compose.json" "$temporary/output" \
+    "$temporary/containers/test/test-json.log"
+  for directory in "$temporary/containers/test" "$temporary/containers" "$temporary/logs"; do
+    [[ ! -d "$directory" ]] || rmdir "$directory"
+  done
   rmdir "$temporary"
 }
 trap cleanup EXIT
@@ -32,11 +41,19 @@ printf 'test-garage-access' > "$temporary/garage_access_key"
 printf 'test-garage-secret' > "$temporary/garage_secret_key"
 printf '[default]\naws_access_key_id = test-garage-access\naws_secret_access_key = test-garage-secret\n' \
   > "$temporary/garage_credentials"
-printf 'admin' > "$temporary/grafana_user"
+printf 'GK0123456789abcdef01234567' > "$temporary/openobserve_s3_access_key"
+printf '%064d' 1 > "$temporary/openobserve_s3_secret_key"
+printf 'ZO_ROOT_USER_EMAIL="ops@example.test"\nZO_ROOT_USER_PASSWORD="Test-password-long1!"\nZO_S3_ACCESS_KEY="GK0123456789abcdef01234567"\nZO_S3_SECRET_KEY="%064d"\n' 1 \
+  > "$temporary/openobserve_env"
+printf 'Basic %s' "$(printf 'ops@example.test:Test-password-long1!' | base64 -w 0)" \
+  > "$temporary/openobserve_authorization"
 printf 'test-smtp-password' > "$temporary/smtp_password"
 printf 'ocazbike:test-smtp-password\n' > "$temporary/mailpit_smtp_auth"
-printf 'test-password-long' > "$temporary/grafana_password"
-chmod 644 "$temporary"/*
+chmod 644 "$temporary/env"
+for secret in "${secrets[@]}"; do chmod 644 "$temporary/$secret"; done
+mkdir -p "$temporary/containers/test" "$temporary/logs"
+printf '{"log":"{\\"message\\":\\"observability-smoke\\"}\\n","stream":"stdout","attrs":{"com.docker.compose.project":"%s","com.docker.compose.service":"smoke"},"time":"%s"}\n' \
+  "$project" "$(date -u +%Y-%m-%dT%H:%M:%SZ)" > "$temporary/containers/test/test-json.log"
 
 # Render the real release config, isolating only images, host ports, logging and sources.
 docker compose -p "$project" --env-file "$ROOT/da/.env" \
@@ -53,6 +70,11 @@ docker compose -p "$project" --env-file "$ROOT/da/.env" \
         .value.healthcheck.interval = "2s" | .value.healthcheck.start_period = "30s"
       else . end
     ) |
+    .services."otel-collector".volumes |= map(
+      if .target == "/var/lib/docker/containers" then .source = ($directory + "/containers")
+      elif .target == "/var/log/ocazbike" then .source = ($directory + "/logs")
+      else . end
+    ) |
     .services.api.image = ("ocazbike-api:" + $project) |
     .services.spa.image = ("ocazbike-spa:" + $project) |
     .services.garage.image = ("ocazbike-garage:" + $project) |
@@ -65,7 +87,7 @@ jq -e --arg prefix "${project}_" '
 jq -e '
   (.services.api.networks | has("mailpit")) and
   (.services.spa.networks | has("observability") | not) and
-  (.services.grafana.networks | has("proxying") | not) and
+  (.services.openobserve.networks | has("proxying") | not) and
   (.services.mailpit.networks | keys == ["mailpit"]) and
   (.services.mailpit.environment.MP_SMTP_REQUIRE_TLS == "true") and
   (.services.mailpit.environment.MP_SMTP_AUTH_FILE == "/run/secrets/mailpit_smtp_auth") and
@@ -81,7 +103,7 @@ resources_created=true
 compose build api spa garage
 
 compose run --rm --no-deps --entrypoint /bin/sh permissions-init -ec '
-  for directory in /data /var/lib/garage /var/tempo /loki /prometheus /var/lib/grafana; do
+  for directory in /data /var/lib/garage /observability/openobserve /observability/otelcol; do
     mkdir -p "$directory/existing"
     printf preserved > "$directory/existing/sentinel"
     chown -R 0:0 "$directory"
@@ -149,9 +171,9 @@ check_api_secrets() {
 check_pdf_renderer() {
   compose exec -T api /usr/local/bin/bun -e '
     import { strict as assert } from "node:assert";
-    import { renderBillingDocumentPdf } from "./src/features/billing/email/renderBillingDocumentPdf";
+    import { renderBillingDocumentPdf } from "./src/features/billing/presentation/renderBillingDocumentPdf";
     import { GotenbergPdfRenderer } from "./src/shared/pdf/GotenbergPdfRenderer";
-    import { EMPTY_STORE_INFORMATION } from "./src/features/store-information/model";
+    import { EMPTY_STORE_INFORMATION } from "./src/features/store-information/domain/storeInformation";
     const pdf = await renderBillingDocumentPdf({
       kind: "quote", status: "pending", createdAt: 0, updatedAt: 0,
       payload: {
@@ -162,7 +184,7 @@ check_pdf_renderer() {
         lines: [{ description: "Revision", quantity: "1", unitPrice: "50",
           vatRate: "20", total: "60" }],
       },
-    }, EMPTY_STORE_INFORMATION, new GotenbergPdfRenderer());
+    }, EMPTY_STORE_INFORMATION, new GotenbergPdfRenderer(process.env.GOTENBERG_URL));
     assert.equal(new TextDecoder().decode(pdf.subarray(0, 5)), "%PDF-");
     assert.ok(pdf.length > 1000);
   '
@@ -177,7 +199,7 @@ for attempt in 1 2; do
   uids=()
   while IFS=$'\t' read -r service user; do
     uid=${user%%:*}
-    [[ "$uid" != 0 ]]
+    [[ "$uid" != 0 || "$service" == otel-collector ]]
     container=$(compose ps -q "$service")
     [[ "$(docker top "$container" -eo pid,uid | awk 'NR > 1 { print $2 }' | sort -u | xargs)" == "$uid" ]]
     uids+=("$uid")
@@ -187,9 +209,8 @@ for attempt in 1 2; do
 
   check_api_secrets
   check_pdf_renderer
-  check_secrets garage 10002 10002 'garage_rpc_secret garage_access_key garage_secret_key'
+  check_secrets garage 10002 10002 'garage_rpc_secret garage_access_key garage_secret_key openobserve_s3_access_key openobserve_s3_secret_key'
   check_secrets litestream 10004 10001 'garage_credentials'
-  check_secrets grafana 472 472 'grafana_user grafana_password'
   compose exec -T api /usr/local/bin/bun -e '
     import { strict as assert } from "node:assert";
     import { readFileSync, statSync } from "node:fs";
@@ -200,7 +221,7 @@ for attempt in 1 2; do
     assert.equal(readFileSync("/data/existing/sentinel", "utf8"), "preserved");
   '
   compose run --rm --no-deps --entrypoint /bin/sh permissions-init -ec '
-    for pair in /var/lib/garage:10002 /var/tempo:10007 /loki:10008 /prometheus:10009 /var/lib/grafana:472; do
+    for pair in /var/lib/garage:10002 /observability/openobserve:10007 /observability/otelcol:0; do
       directory=${pair%:*}
       owner=${pair##*:}
       test "$(stat -c %u:%g "$directory/existing/sentinel")" = "$owner:$owner"
@@ -209,9 +230,7 @@ for attempt in 1 2; do
   '
   compose exec -T api bun -e '
     const urls = [
-      "http://otel-collector:13133/", "http://tempo:3200/ready",
-      "http://loki:3100/ready", "http://prometheus:9090/-/ready",
-      "http://grafana:3000/api/health",
+      "http://otel-collector:13133/", "http://openobserve:5080/healthz",
     ];
     for (const url of urls) {
       let ready = false;
@@ -223,6 +242,67 @@ for attempt in 1 2; do
       if (!ready) throw new Error(`Service not ready: ${url}`);
     }
   '
+  compose exec -T api bun -e '
+    import { strict as assert } from "node:assert";
+    const now = BigInt(Date.now()) * 1_000_000n;
+    const post = async (path, body) => {
+      const response = await fetch(`http://otel-collector:4318/v1/${path}`, {
+        method: "POST", headers: { "content-type": "application/json" },
+        body: JSON.stringify(body),
+      });
+      assert.equal(response.status, 200, await response.text());
+    };
+    await post("traces", { resourceSpans: [{
+      resource: { attributes: [{ key: "service.name", value: { stringValue: "observability-smoke" } }] },
+      scopeSpans: [{ spans: [{
+        traceId: "1234567890abcdef1234567890abcdef", spanId: "1234567890abcdef",
+        name: "observability-smoke", kind: 2,
+        startTimeUnixNano: String(now), endTimeUnixNano: String(now + 1_000_000n),
+      }] }],
+    }] });
+    await post("metrics", { resourceMetrics: [{
+      resource: { attributes: [{ key: "service.name", value: { stringValue: "observability-smoke" } }] },
+      scopeMetrics: [{ metrics: [{
+        name: "observability_smoke", gauge: { dataPoints: [{ timeUnixNano: String(now), asDouble: 1 }] },
+      }] }],
+    }] });
+    for (const [type, stream] of [["logs", "ocazbike"], ["traces", "ocazbike"], ["metrics", "observability_smoke"]]) {
+      let found = false;
+      let lastResult;
+      for (let attempt = 0; attempt < 60; attempt++) {
+        const response = await fetch(`http://openobserve:5080/api/default/_search?type=${type}`, {
+          method: "POST",
+          headers: {
+            authorization: `Basic ${btoa("ops@example.test:Test-password-long1!")}`,
+            "content-type": "application/json",
+          },
+          body: JSON.stringify({ query: {
+            sql: `SELECT * FROM "${stream}"`, start_time: (Date.now() - 3_600_000) * 1000,
+            end_time: (Date.now() + 60_000) * 1000, size: 1,
+          } }),
+        });
+        const result = await response.json();
+        lastResult = result;
+        if (response.ok && result.hits?.length > 0) { found = true; break; }
+        await Bun.sleep(1000);
+      }
+      assert.ok(found, `No ${type} ingested in ${stream}: ${JSON.stringify(lastResult)}`);
+    }
+  '
+  stored=false
+  for poll in {1..90}; do
+    bucket=$(compose exec -T garage /garage bucket info openobserve)
+    if printf '%s\n' "$bucket" | grep -Eq 'Objects:[[:space:]]+[1-9][0-9]*'; then
+      stored=true
+      break
+    fi
+    sleep 1
+  done
+  if [[ "$stored" != true ]]; then
+    echo "OpenObserve did not persist objects in its dedicated Garage bucket." >&2
+    printf '%s\n' "$bucket" >&2
+    exit 1
+  fi
   [[ "$(for secret in "${secrets[@]}"; do stat -c '%u:%g:%a' "$temporary/$secret"; done)" == "$source_owners" ]]
 done
-echo "Release permissions passed: distinct non-root UIDs, tmpfs secrets, volume migration, isolated networks, healthy services and reruns."
+echo "Release permissions passed: isolated UIDs, restricted log reader, tmpfs secrets, Garage objects, logs/metrics/traces, healthy services and reruns."

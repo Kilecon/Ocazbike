@@ -43,7 +43,7 @@ validate_target() {
   [[ "$DEPLOY_SHA" =~ ^[0-9a-f]{40}$ ]] || fail "Invalid release commit."
   [[ -f "$RELEASE_DIR/infra/compose.release.yaml" ]] ||
     fail "Release bundle is missing its Compose file."
-  chmod a+r "$RELEASE_DIR/infra/docker/tempo.yaml"
+  chmod a+r "$RELEASE_DIR/infra/docker/otel-collector.yaml"
   local image
   for image in "$RELEASE_API_IMAGE" "$RELEASE_SPA_IMAGE" "$RELEASE_GARAGE_IMAGE"; do
     [[ "$image" =~ ^ghcr\.io/[a-z0-9._/-]+@sha256:[0-9a-f]{64}$ ]] ||
@@ -86,6 +86,22 @@ schema_fingerprint() {
 up_target() {
   compose config --quiet
   compose up --no-build --pull never -d --force-recreate --remove-orphans --wait --wait-timeout 180
+  if [[ -f "$RELEASE_DIR/infra/compose.observability.yaml" ]]; then
+    compose exec -T api bun -e '
+    for (const url of ["http://openobserve:5080/healthz", "http://otel-collector:13133/"]) {
+      let ready = false;
+      for (let attempt = 0; attempt < 60; attempt++) {
+        try {
+          if ((await fetch(url, { signal: AbortSignal.timeout(2000) })).ok) { ready = true; break; }
+        } catch (error) {
+          if (attempt === 59) throw error;
+        }
+        await Bun.sleep(1000);
+      }
+      if (!ready) throw new Error(`Observability service not ready: ${url}`);
+    }
+    '
+  fi
   compose ps
 }
 
@@ -102,6 +118,8 @@ case "${1:-}" in
     save_status "$current" "$previous" yes
     RELEASE_DIR="$VPS_DIR/releases/$DEPLOY_SHA" \
       bash "$RELEASE_DIR/infra/scripts/init-release-secrets.sh"
+    bash "$RELEASE_DIR/infra/docker/init-observability-secrets.sh" "$VPS_DIR/da/secrets"
+    mkdir -p "$VPS_DIR/da/logs"
     up_target
 
     fingerprint=$(schema_fingerprint)

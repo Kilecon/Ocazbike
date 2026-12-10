@@ -5,44 +5,93 @@ receivers:
         endpoint: 0.0.0.0:4317
       http:
         endpoint: 0.0.0.0:4318
+  file_log/docker:
+    include: [/var/lib/docker/containers/*/*-json.log*]
+    exclude: [/var/lib/docker/containers/*/*.gz]
+    start_at: beginning
+    storage: file_storage
+    include_file_path: true
+    operators:
+      - type: json_parser
+        parse_to: attributes.docker
+        timestamp:
+          parse_from: attributes.docker.time
+          layout_type: gotime
+          layout: '2006-01-02T15:04:05.999999999Z07:00'
+      - type: filter
+        expr: 'attributes.docker.attrs == nil or attributes.docker.attrs["com.docker.compose.project"] != "${env:OBSERVABILITY_PROJECT}"'
+      - type: move
+        from: attributes.docker.attrs["com.docker.compose.service"]
+        to: resource["service.name"]
+      - type: move
+        from: attributes.docker.log
+        to: body
+      - type: json_parser
+        if: 'body matches "^\\{"'
+        parse_to: attributes.application
+  file_log/local:
+    include: [/var/log/ocazbike/*.jsonl]
+    start_at: beginning
+    storage: file_storage
+    operators:
+      - type: json_parser
+        parse_to: attributes.application
+        timestamp:
+          parse_from: attributes.application.time
+          layout_type: epoch
+          layout: ms
 
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 192
+    spike_limit_mib: 48
+  resource:
+    attributes:
+      - key: deployment.environment.name
+        value: ${env:OBSERVABILITY_ENVIRONMENT}
+        action: upsert
   batch:
+    timeout: 5s
+    send_batch_size: 1024
 
 exporters:
-  otlp/tempo:
-    endpoint: tempo:4317
-    tls:
-      insecure: true
-
-  prometheus:
-    endpoint: 0.0.0.0:9464
-
-  debug:
-    verbosity: detailed
+  otlp_http/openobserve:
+    endpoint: http://openobserve:5080/api/default
+    metrics_endpoint: http://openobserve:5080/api/default/v1/metrics
+    headers:
+      Authorization: ${file:/run/secrets/openobserve_authorization}
+      stream-name: ocazbike
+    sending_queue:
+      enabled: true
+      storage: file_storage
+      queue_size: 1000
+    retry_on_failure:
+      enabled: true
+      max_elapsed_time: 0s
 
 extensions:
   health_check:
     endpoint: 0.0.0.0:13133
+  file_storage:
+    directory: /var/lib/otelcol
+    create_directory: true
 
 service:
-  extensions:
-    - health_check
-
+  extensions: [health_check, file_storage]
+  telemetry:
+    logs:
+      level: warn
   pipelines:
     traces:
-      receivers:
-        - otlp
-      processors:
-        - batch
-      exporters:
-        - otlp/tempo
-        - debug
-
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/openobserve]
     metrics:
-      receivers:
-        - otlp
-      processors:
-        - batch
-      exporters:
-        - prometheus
+      receivers: [otlp]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/openobserve]
+    logs:
+      receivers: [otlp, file_log/docker, file_log/local]
+      processors: [memory_limiter, resource, batch]
+      exporters: [otlp_http/openobserve]

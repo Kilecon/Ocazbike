@@ -40,7 +40,7 @@ record_step() {
 
 make_bundle() {
   tar -C "$ROOT" -czf "$VPS_DIR/release-bundle-$DEPLOY_SHA.tar.gz" -- \
-    infra/compose.release.yaml infra/compose.falco.yaml infra/docker \
+    infra/compose.release.yaml infra/compose.observability.yaml infra/compose.falco.yaml infra/docker \
     infra/scripts/manage-release.sh infra/scripts/init-release-secrets.sh \
     infra/scripts/start-falco.sh
 }
@@ -53,6 +53,7 @@ bash() {
     init-release-secrets.sh)
       record_step secrets || return 1
       printf 'SPA_APP_ID=%s\n' "$DEPLOY_SHA" > "$VPS_DIR/da/.env" ;;
+    init-observability-secrets.sh) record_step observability-secrets ;;
     start-falco.sh) record_step falco ;;
     *) /bin/bash "$@" ;;
   esac
@@ -73,19 +74,31 @@ docker() {
       record_step inspect ;;
     'image tag')
       local source_image=$3 tagged_image=$4
-      local target=${tagged_image%:sha-test-commit-123-2}
-      [[ "$tagged_image" == "$target:sha-test-commit-123-2" && "$target" == ghcr.io/example/ocazbike-* &&
-        "$source_image" == "ocazbike-${target##*-}:release" ]] || return 2
-      record_step "tag-${target##*-}" ;;
+      local service=${source_image#ocazbike-}
+      service=${service%:release}
+      [[ "$source_image" == "ocazbike-$service:release" &&
+        ( "$tagged_image" == "ghcr.io/example/ocazbike-$service:sha-test-commit-123-2" ||
+          "$tagged_image" == "ghcr.io/example/ocazbike-$service:release" ) ]] || return 2
+      case "$tagged_image" in
+        *:sha-test-commit-123-2) record_step "tag-$service" ;;
+        *:release) record_step "tag-release-$service" ;;
+      esac ;;
     'image push')
       local tagged_image=$3
-      local target=${tagged_image%:sha-test-commit-123-2}
-      record_step "push-${target##*-}" || return 1
-      if [[ ${BAD_DIGEST:-} == "${target##*-}" ]]; then
-        printf 'sha-test-commit-123-2: digest: invalid size: 1\n'
-      else
-        printf 'sha-test-commit-123-2: digest: %s size: 1\n' "$TEST_DIGEST"
-      fi ;;
+      local service=${tagged_image#ghcr.io/example/ocazbike-}
+      service=${service%%:*}
+      case "$tagged_image" in
+        *:sha-test-commit-123-2)
+          record_step "push-$service" || return 1
+          if [[ ${BAD_DIGEST:-} == "$service" ]]; then
+            printf 'sha-test-commit-123-2: digest: invalid size: 1\n'
+          else
+            printf 'sha-test-commit-123-2: digest: %s size: 1\n' "$TEST_DIGEST"
+          fi ;;
+        *:release)
+          record_step "push-release-$service" ;;
+        *) return 2 ;;
+      esac ;;
     'compose -p')
       local args=" $* "
       case "$args" in
@@ -95,13 +108,15 @@ docker() {
         *" config --quiet "*)
           record_step config ;;
         *" up --no-build --pull never -d --force-recreate --remove-orphans --wait --wait-timeout 180 "*)
-          local tempo_mode
-          tempo_mode=$(stat -c %a "$RELEASE_DIR/infra/docker/tempo.yaml")
-          [[ ( "$tempo_mode" == 644 || "$tempo_mode" == 755 ) &&
+          local collector_mode
+          collector_mode=$(stat -c %a "$RELEASE_DIR/infra/docker/otel-collector.yaml")
+          [[ ( "$collector_mode" == 644 || "$collector_mode" == 755 ) &&
              "$(stat -c %a "$VPS_DIR/data/release/status")" == 600 ]] || return 2
           record_step up ;;
         *" ps "*)
           record_step ps ;;
+        *" exec -T api bun -e "*)
+          record_step observability-ready ;;
         *) printf 'Unmatched Compose command: %s\n' "$args" >&2; return 2 ;;
       esac ;;
     'volume inspect')
@@ -118,7 +133,7 @@ export -f record_step id bash docker
 
 : > "$COMMAND_LOG"
 /bin/bash -eo pipefail "$temporary/publish.sh" > "$temporary/output" 2>&1
-[[ "$(cat "$COMMAND_LOG")" == $'login\ntag-api\npush-api\ntag-spa\npush-spa\ntag-garage\npush-garage\nlogout' ]]
+[[ "$(cat "$COMMAND_LOG")" == $'login\ntag-api\npush-api\ntag-spa\npush-spa\ntag-garage\npush-garage\ntag-release-api\npush-release-api\ntag-release-spa\npush-release-spa\ntag-release-garage\npush-release-garage\nlogout' ]]
 diff -u <(printf '%s=ghcr.io/example/ocazbike-%s@%s\n' \
   api api "$TEST_DIGEST" spa spa "$TEST_DIGEST" garage garage "$TEST_DIGEST") "$GITHUB_OUTPUT"
 
@@ -144,7 +159,7 @@ if RELEASE_GARAGE_IMAGE= /bin/bash "$temporary/deploy.sh" > "$temporary/output" 
 fi
 [[ ! -s "$COMMAND_LOG" ]]
 
-steps=(pull inspect secrets config up ps schema falco)
+steps=(pull inspect secrets observability-secrets config up observability-ready ps schema falco)
 expected=""
 for step in "${steps[@]}"; do
   expected+="${step}"$'\n'
@@ -192,9 +207,9 @@ fi
 grep -Fq 'SQLite schema or migration history changed' "$temporary/output"
 
 : > "$COMMAND_LOG"
-chmod 600 "$temporary/releases/$old_sha/infra/docker/tempo.yaml"
+chmod 600 "$temporary/releases/$old_sha/infra/docker/otel-collector.yaml"
 /bin/bash "$temporary/data/release/manage-release.sh" rollback > "$temporary/output" 2>&1
-[[ "$(cat "$COMMAND_LOG")" == $'pull\ninspect\nschema\nconfig\nup\nps\nschema' ]]
+[[ "$(cat "$COMMAND_LOG")" == $'pull\ninspect\nschema\nconfig\nup\nobservability-ready\nps\nschema' ]]
 [[ "$(cat "$temporary/da/.env")" == "SPA_APP_ID=$old_sha" ]]
 grep -Fxq 'Rollback completed without overwriting SQLite or release secrets.' "$temporary/output"
 

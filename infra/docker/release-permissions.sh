@@ -9,10 +9,8 @@ prepare_data() {
 }
 
 prepare_data /var/lib/garage 10002
-prepare_data /var/tempo 10007
-prepare_data /loki 10008
-prepare_data /prometheus 10009
-prepare_data /var/lib/grafana 472
+prepare_data /observability/openobserve 10007
+prepare_data /observability/otelcol 0
 
 # Both SQLite clients use group 10001, so group write permission is sufficient.
 touch /data/elysia.sqlite
