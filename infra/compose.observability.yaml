@@ -1,0 +1,106 @@
+services:
+  openobserve:
+    image: public.ecr.aws/zinclabs/openobserve:v1.2.0@sha256:896361d533cac56ef346d940b1ddd6664e04d5f9606bd80b4a2e28069a33020e
+    user: "10007:10007"
+    restart: unless-stopped
+    init: true
+    environment:
+      ZO_DATA_DIR: /data
+      ZO_LOCAL_MODE: "true"
+      ZO_LOCAL_MODE_STORAGE: s3
+      ZO_META_STORE: sqlite
+      ZO_S3_PROVIDER: s3
+      ZO_S3_SERVER_URL: http://garage:3900
+      ZO_S3_REGION_NAME: garage
+      ZO_S3_BUCKET_NAME: openobserve
+      ZO_COMPACT_DATA_RETENTION_DAYS: ${OPENOBSERVE_RETENTION_DAYS:-7}
+      ZO_TELEMETRY: "false"
+      ZO_MMDB_DISABLE_DOWNLOAD: "true"
+      ZO_MAX_FILE_RETENTION_TIME: "60"
+      ZO_MEMORY_CACHE_MAX_SIZE: "128"
+      ZO_MEMORY_CACHE_DATAFUSION_MAX_SIZE: "128"
+    volumes:
+      - openobserve-data:/data
+    secrets:
+      - source: openobserve_env
+        target: /.env
+    ports:
+      - "127.0.0.1:${OPENOBSERVE_UI_PORT:-5080}:5080"
+    networks: [observability, backup]
+    depends_on:
+      permissions-init:
+        condition: service_completed_successfully
+      garage:
+        condition: service_healthy
+    read_only: true
+    tmpfs: [/tmp]
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1536M
+
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib:0.165.0@sha256:e40d61f10c9a617cca1ffd1be4d7e2b3a4b0f0001798ff07e58cabe82e618cea
+    # Docker's root-owned log directories require this reader to run as root.
+    user: "0:0"
+    restart: unless-stopped
+    init: true
+    command: ["--config=/etc/otelcol-contrib/config.yaml"]
+    environment:
+      OBSERVABILITY_ENVIRONMENT: ${OBSERVABILITY_ENVIRONMENT:-local}
+      OBSERVABILITY_PROJECT: ${COMPOSE_PROJECT_NAME:-infra}
+    ports:
+      - "127.0.0.1:4317:4317"
+      - "127.0.0.1:4318:4318"
+    volumes:
+      - ./docker/otel-collector.yaml:/etc/otelcol-contrib/config.yaml:ro
+      - ${DOCKER_CONTAINERS_PATH:-/var/lib/docker/containers}:/var/lib/docker/containers:ro
+      - type: bind
+        source: ${VPS_DIR:-..}/da/logs
+        target: /var/log/ocazbike
+        read_only: true
+        bind:
+          create_host_path: false
+      - otel-data:/var/lib/otelcol
+    secrets:
+      - openobserve_authorization
+    networks: [observability]
+    depends_on:
+      permissions-init:
+        condition: service_completed_successfully
+      openobserve:
+        condition: service_started
+    # Keep diagnostic output readable by docker logs, but outside filelog's input.
+    logging:
+      driver: local
+      options:
+        max-size: "10m"
+        max-file: "3"
+    read_only: true
+    security_opt: [no-new-privileges:true]
+    cap_drop: [ALL]
+    # Needed to read root-owned Docker log directories; no Docker socket mount.
+    cap_add: [DAC_READ_SEARCH]
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+volumes:
+  openobserve-data:
+  otel-data:
+
+secrets:
+  openobserve_env:
+    file: ${VPS_DIR:-..}/da/secrets/openobserve.env
+  openobserve_authorization:
+    file: ${VPS_DIR:-..}/da/secrets/openobserve_authorization

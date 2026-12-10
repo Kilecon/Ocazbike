@@ -1,0 +1,21 @@
+services:
+  api:
+    build:
+      context: ../da
+      additional_contexts:
+        billing-documents: ../packages/billing-documents
+
+  spa:
+    build:
+      context: ../spa
+      dockerfile: Dockerfile
+      additional_contexts:
+        billing-documents: ../packages/billing-documents
+      args:
+        BUN_PUBLIC_API_URL: ${SPA_API_URL:-http://localhost:3000}
+        BUN_PUBLIC_APP_ID: ${SPA_APP_ID:-my-spa}
+
+  garage:
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.garage
