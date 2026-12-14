@@ -1,0 +1,246 @@
+include:
+  - compose.observability.yaml
+
+services:
+  mailpit:
+    image: axllent/mailpit:v1.34@sha256:23a2ef85bc50853ab3093645d1d64679afd8887e89da5e48a88940c172591a4e
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        labels: "com.docker.compose.project,com.docker.compose.service"
+    restart: unless-stopped
+    init: true
+    user: "10005:10005"
+    environment:
+      MP_SMTP_TLS_CERT: sans:mailpit,localhost
+      MP_SMTP_TLS_KEY: sans:mailpit,localhost
+      MP_SMTP_REQUIRE_TLS: "true"
+      MP_SMTP_AUTH: ${SMTP_USER:-ocazbike}:${SMTP_PASSWORD:?SMTP_PASSWORD must be set}
+    ports:
+          - "${MAILPIT_UI_PORT:-8025}:8025"
+          - "127.0.0.1:1025:1025"
+    networks:
+          - mailpit
+    security_opt:
+          - no-new-privileges:true
+    cap_drop:
+          - ALL
+    read_only: true
+    tmpfs:
+          - /tmp
+
+
+  gotenberg:
+    image: gotenberg/gotenberg:9-chromium@sha256:22bfa8b9abf2597aa4665df6d910040007146083eec240159256c8ba1d0cc341
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        labels: "com.docker.compose.project,com.docker.compose.service"
+    restart: unless-stopped
+    user: "1001:1001"
+    environment:
+      XDG_CONFIG_HOME: /tmp/chromium-config
+      XDG_CACHE_HOME: /tmp/chromium-cache
+      CHROMIUM_AUTO_START: "true"
+      CHROMIUM_DISABLE_JAVASCRIPT: "true"
+      CHROMIUM_DENY_PRIVATE_IPS: "true"
+      CHROMIUM_DENY_PUBLIC_IPS: "true"
+      CHROMIUM_MAX_CONCURRENCY: "1"
+      CHROMIUM_MAX_QUEUE_SIZE: "10"
+      API_DISABLE_DOWNLOAD_FROM: "true"
+      WEBHOOK_DISABLE: "true"
+      PDF_DISABLE_ROUTES: "true"
+      PDF_DISABLE_STAGES: "true"
+      API_BODY_LIMIT: 10MB
+      API_TIMEOUT: 30s
+    networks:
+      - pdf
+    ports:
+      - "127.0.0.1:3002:3000"
+    healthcheck:
+      test: ["CMD", "curl", "--fail", "--silent", "http://127.0.0.1:3000/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 10s
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    read_only: true
+    tmpfs:
+      - /tmp
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 512M
+
+  garage:
+    image: ocazbike-garage:dev
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        labels: "com.docker.compose.project,com.docker.compose.service"
+    build:
+      context: ./docker
+      dockerfile: Dockerfile.garage
+    restart: unless-stopped
+    init: true
+    user: "10002:10002"
+
+    depends_on:
+      permissions-init:
+        condition: service_completed_successfully
+
+    environment:
+      GARAGE_RPC_SECRET: ${GARAGE_RPC_SECRET:?GARAGE_RPC_SECRET must be set}
+      GARAGE_DEFAULT_ACCESS_KEY: ${GARAGE_DEFAULT_ACCESS_KEY:?GARAGE_DEFAULT_ACCESS_KEY must be set}
+      GARAGE_DEFAULT_SECRET_KEY: ${GARAGE_DEFAULT_SECRET_KEY:?GARAGE_DEFAULT_SECRET_KEY must be set}
+      GARAGE_DEFAULT_BUCKET: sqlite-backups
+
+    entrypoint: ["/bin/sh", "/etc/garage-entrypoint.sh"]
+    command:
+      - /garage
+      - server
+      - --single-node
+      - --default-bucket
+
+    volumes:
+      - ./docker/garage.toml:/etc/garage.toml:ro
+      - ./docker/garage-entrypoint.sh:/etc/garage-entrypoint.sh:ro
+      - garage-data:/var/lib/garage
+
+    secrets:
+      - openobserve_s3_access_key
+      - openobserve_s3_secret_key
+
+    networks:
+      - backup
+
+    ports:
+      - "127.0.0.1:3900:3900"
+
+    healthcheck:
+      test: ["CMD", "/garage", "bucket", "info", "openobserve"]
+      interval: 30s
+      timeout: 10s
+      retries: 5
+      start_period: 20s
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    deploy:
+      resources:
+        limits:
+          cpus: "1"
+          memory: 1G
+
+
+  permissions-init:
+    image: ocazbike-garage:dev
+    restart: "no"
+    user: "0:0"
+    entrypoint:
+      - /bin/sh
+      - -ec
+      - |
+        prepare_data() {
+          chown -R "$$2:$$2" "$$1"
+          chmod 700 "$$1"
+        }
+        prepare_data /var/lib/garage 10002
+        prepare_data /data/openobserve 10007
+        prepare_data /data/otelcol 0
+    command: []
+    network_mode: none
+    read_only: true
+    volumes:
+      - garage-data:/var/lib/garage
+      - openobserve-data:/data/openobserve
+      - otel-data:/data/otelcol
+    security_opt:
+      - no-new-privileges:true
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+
+
+  litestream:
+    image: litestream/litestream:0.5.18@sha256:513bff62a88fc0c86c73d27333c41c54c89fe890a7c32a551600adff9309b11b
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+        labels: "com.docker.compose.project,com.docker.compose.service"
+    profiles:
+      - backup
+    restart: unless-stopped
+    init: true
+    user: "${LOCAL_UID:-1000}:${LOCAL_GID:-1000}"
+
+    environment:
+      LITESTREAM_ACCESS_KEY_ID: ${GARAGE_DEFAULT_ACCESS_KEY:?GARAGE_DEFAULT_ACCESS_KEY must be set}
+      LITESTREAM_SECRET_ACCESS_KEY: ${GARAGE_DEFAULT_SECRET_KEY:?GARAGE_DEFAULT_SECRET_KEY must be set}
+
+    command:
+      - replicate
+      - -config
+      - /etc/litestream.yml
+
+    volumes:
+      - type: bind
+        source: ../da/data
+        target: /data
+        bind:
+          create_host_path: false
+      - ./docker/litestream.yml:/etc/litestream.yml:ro
+
+    networks:
+      - backup
+
+    depends_on:
+      garage:
+        condition: service_healthy
+
+    security_opt:
+      - no-new-privileges:true
+
+    cap_drop:
+      - ALL
+
+    deploy:
+      resources:
+        limits:
+          cpus: "0.5"
+          memory: 256M
+
+
+networks:
+  pdf:
+  mailpit:
+  observability:
+  backup:
+
+volumes:
+  garage-data:
+
+secrets:
+  openobserve_s3_access_key:
+    file: ${VPS_DIR:-..}/da/secrets/openobserve_s3_access_key
+  openobserve_s3_secret_key:
+    file: ${VPS_DIR:-..}/da/secrets/openobserve_s3_secret_key
