@@ -50,6 +50,7 @@ validate_target() {
       fail "All application images must be GHCR digests."
   done
   export RELEASE_API_IMAGE RELEASE_SPA_IMAGE RELEASE_GARAGE_IMAGE VPS_DIR
+  export VPS_SECRETS_DIR="$VPS_DIR/secrets"
 }
 
 compose() {
@@ -110,7 +111,7 @@ case "${1:-}" in
     validate_target
     [[ "$RELEASE_DIR" == "$VPS_DIR/releases/$DEPLOY_SHA" ]] ||
       fail "Release bundle path does not match DEPLOY_SHA."
-    mkdir -p "$VPS_DIR/da/secrets"
+    mkdir -p "$VPS_DIR/secrets"
     pull_target
 
     install -m 700 -- "$0" "$work/manage-release.sh"
@@ -118,7 +119,7 @@ case "${1:-}" in
     save_status "$current" "$previous" yes
     RELEASE_DIR="$VPS_DIR/releases/$DEPLOY_SHA" \
       bash "$RELEASE_DIR/infra/scripts/init-release-secrets.sh"
-    bash "$RELEASE_DIR/infra/docker/init-observability-secrets.sh" "$VPS_DIR/da/secrets"
+    bash "$RELEASE_DIR/infra/docker/init-observability-secrets.sh" "$VPS_DIR/secrets"
     mkdir -p "$VPS_DIR/da/logs"
     up_target
 

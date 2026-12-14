@@ -85,7 +85,7 @@ jobs:
             -i "$key" \
             -o StrictHostKeyChecking=yes \
             -o "UserKnownHostsFile=$known_hosts" \
-            "$VPS_USERNAME@$VPS_HOST:$VPS_DIR/da/secrets/Chillax-Variable.woff2" \
+            "$VPS_USERNAME@$VPS_HOST:$VPS_DIR/secrets/Chillax-Variable.woff2" \
             spa/public/assets/fonts/Chillax-Variable.woff2
 
       - name: Build release images
@@ -256,7 +256,7 @@ jobs:
               echo "Release bundle is missing on the VPS." >&2
               exit 1
             fi
-            mkdir -p "$VPS_DIR/releases" "$VPS_DIR/da/secrets"
+            mkdir -p "$VPS_DIR/releases" "$VPS_DIR/secrets"
             if [ -L "$release_dir" ]; then
               echo "Refusing a symlinked release directory." >&2
               exit 1

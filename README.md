@@ -89,12 +89,12 @@ Pour préparer le serveur :
   utilisé par le reverse proxy ;
 - configurer `VPS_DIR` comme chemin absolu, déjà existant et accessible au
   compte de déploiement (UID/GID `1002`) ;
-- conserver les secrets et la configuration persistante dans
-  `VPS_DIR/da/.env` et `VPS_DIR/da/secrets/`. Les métadonnées de release sont
+- conserver la configuration persistante dans `VPS_DIR/da/.env` et les secrets
+  dans `VPS_DIR/secrets/`. Les métadonnées de release sont
   conservées dans `VPS_DIR/data/release/` ; les données applicatives restent
   dans les volumes Docker nommés et ne doivent pas être supprimées. La police
   Chillax sous licence doit être présente dans
-  `VPS_DIR/da/secrets/Chillax-Variable.woff2` avant le lancement du workflow ;
+  `VPS_DIR/secrets/Chillax-Variable.woff2` avant le lancement du workflow ;
 - si les images GHCR sont privées, connecter une fois le compte de déploiement
   au registre avec un jeton de lecture des packages (`read:packages`) ;
 - configurer les secrets et variables de l'environnement GitHub `release`
@@ -120,7 +120,9 @@ Pour préparer le serveur :
 Pour la production, le Compose reste uniquement sur le VPS : le workflow
 `Deploy production Ocazbike` ne le copie pas et ne modifie pas les secrets du
 serveur. Depuis `PRODUCTION_VPS_DIR`, `docker compose` doit déjà fonctionner
-avec son `.env` et ses secrets installés, et le Compose doit utiliser les images
+avec son fichier `.env` et les secrets installés dans `secrets/` à la racine de
+`PRODUCTION_VPS_DIR` ; les fichiers Compose `secrets.file` doivent pointer vers
+ce répertoire. Le Compose doit utiliser les images
 `ghcr.io/kilecon/ocazbike-api:release`,
 `ghcr.io/kilecon/ocazbike-spa:release` et
 `ghcr.io/kilecon/ocazbike-garage:release`. La CI release met à jour ces tags
@@ -296,11 +298,12 @@ Le Compose de production reste **hors Git**, sur le VPS. Avant la promotion
 des nouvelles images, remplacer ce Compose et y déposer les configurations
 actualisées d'infrastructure. Préparer sur ce VPS les quatre fichiers
 `openobserve_root_email`, `openobserve_root_password`,
-`openobserve_s3_access_key` et `openobserve_s3_secret_key` dans `da/secrets`,
+`openobserve_s3_access_key` et `openobserve_s3_secret_key` dans
+`PRODUCTION_VPS_DIR/secrets`,
 puis lancer manuellement :
 
 ```sh
-bash infra/docker/init-observability-secrets.sh da/secrets
+bash infra/docker/init-observability-secrets.sh "$PRODUCTION_VPS_DIR/secrets"
 mkdir -p da/logs
 ```
 

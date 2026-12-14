@@ -9,20 +9,20 @@ files=(jwt_secret bootstrap_admin_password encryption_key garage_rpc_secret gara
   openobserve_s3_secret_key discord_webhook_url store_information_initial_data smtp_password \
   mailpit_smtp_password mailpit_smtp_auth)
 cleanup() {
-  for file in "${files[@]}"; do rm -f "$temporary/da/secrets/$file"; done
+  for file in "${files[@]}"; do rm -f "$temporary/secrets/$file"; done
   rm -f "$temporary/github-env" "$temporary/output" "$temporary/missing" \
     "$temporary/infra/compose.yaml" "$temporary/infra/compose.release.yaml" \
     "$temporary/infra/compose.observability.yaml" \
     "$temporary/infra/scripts/init-release-secrets.sh" "$temporary/da/.env"
-  rmdir "$temporary/da/secrets" "$temporary/da" "$temporary/infra/scripts" \
+  rmdir "$temporary/secrets" "$temporary/da" "$temporary/infra/scripts" \
     "$temporary/infra" "$temporary"
 }
 trap cleanup EXIT
-mkdir -p "$temporary/infra/scripts" "$temporary/da/secrets"
+mkdir -p "$temporary/infra/scripts" "$temporary/da" "$temporary/secrets"
 cp "$ROOT/infra/compose.yaml" "$ROOT/infra/compose.release.yaml" \
   "$ROOT/infra/compose.observability.yaml" "$temporary/infra/"
 cp "$ROOT/infra/scripts/init-release-secrets.sh" "$temporary/infra/scripts/"
-export VPS_DIR="$temporary" RELEASE_DIR="$temporary"
+export VPS_DIR="$temporary" VPS_SECRETS_DIR="$temporary/secrets" RELEASE_DIR="$temporary"
 export GITHUB_ENV="$temporary/github-env"
 export JWT_SECRET=01234567890123456789012345678901
 export BOOTSTRAP_ADMIN_PASSWORD=test-bootstrap-password
@@ -74,20 +74,20 @@ fi
 ENCRYPTION_KEY_B64=$saved_key
 export ENCRYPTION_KEY_B64
 bash "$temporary/infra/scripts/init-release-secrets.sh" >> "$temporary/output"
-chmod 644 "$temporary/da/secrets/jwt_secret"
+chmod 644 "$temporary/secrets/jwt_secret"
 bash "$temporary/infra/scripts/init-release-secrets.sh" >> "$temporary/output"
 [[ $(stat -c %a "$temporary/da/.env") == 600 ]]
-[[ $(stat -c %a "$temporary/da/secrets") == 700 ]]
+[[ $(stat -c %a "$temporary/secrets") == 700 ]]
 for file in "${files[@]}"; do
-  [[ $(stat -c %a "$temporary/da/secrets/$file") == 644 ]]
+  [[ $(stat -c %a "$temporary/secrets/$file") == 644 ]]
 done
-[[ $(stat -c %u:%g "$temporary/da/secrets/jwt_secret") == "$(id -u):$(id -g)" ]]
-[[ $(cat "$temporary/da/secrets/jwt_secret") == 01234567890123456789012345678901 ]]
-[[ $(cat "$temporary/da/secrets/openobserve_root_email") == admin@example.com ]]
-[[ $(cat "$temporary/da/secrets/openobserve_root_password") == Test-password-long1! ]]
-[[ $(cat "$temporary/da/secrets/openobserve_s3_access_key") == GK0123456789abcdef01234567 ]]
-[[ $(cat "$temporary/da/secrets/openobserve_s3_secret_key") == bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ]]
-original_root_password=$(sha256sum "$temporary/da/secrets/openobserve_root_password")
+[[ $(stat -c %u:%g "$temporary/secrets/jwt_secret") == "$(id -u):$(id -g)" ]]
+[[ $(cat "$temporary/secrets/jwt_secret") == 01234567890123456789012345678901 ]]
+[[ $(cat "$temporary/secrets/openobserve_root_email") == admin@example.com ]]
+[[ $(cat "$temporary/secrets/openobserve_root_password") == Test-password-long1! ]]
+[[ $(cat "$temporary/secrets/openobserve_s3_access_key") == GK0123456789abcdef01234567 ]]
+[[ $(cat "$temporary/secrets/openobserve_s3_secret_key") == bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb ]]
+original_root_password=$(sha256sum "$temporary/secrets/openobserve_root_password")
 saved_root_password=$OPENOBSERVE_ROOT_PASSWORD_B64
 OPENOBSERVE_ROOT_PASSWORD_B64=$(printf '%s' Rotated-openobserve-password1! | base64 -w 0)
 export OPENOBSERVE_ROOT_PASSWORD_B64
@@ -95,18 +95,18 @@ if bash "$temporary/infra/scripts/init-release-secrets.sh" >> "$temporary/output
   echo "OpenObserve root password rotation was not rejected." >&2
   exit 1
 fi
-[[ $(sha256sum "$temporary/da/secrets/openobserve_root_password") == "$original_root_password" ]]
+[[ $(sha256sum "$temporary/secrets/openobserve_root_password") == "$original_root_password" ]]
 OPENOBSERVE_ROOT_PASSWORD_B64=$saved_root_password
 export OPENOBSERVE_ROOT_PASSWORD_B64
-[[ $(cat "$temporary/da/secrets/garage_secret_key") == "spaces \$VAR 'quoted' \"double\" \\path" ]]
-[[ $(cat "$temporary/da/secrets/store_information_initial_data") == "{\"name\":\"L'atelier \$HOME\",\"address\":\"line\\\\next\"}" ]]
-[[ $(cat "$temporary/da/secrets/discord_webhook_url") == https://discord.example/api/webhooks/test/fake-token ]]
-smtp_password=$(cat "$temporary/da/secrets/smtp_password")
+[[ $(cat "$temporary/secrets/garage_secret_key") == "spaces \$VAR 'quoted' \"double\" \\path" ]]
+[[ $(cat "$temporary/secrets/store_information_initial_data") == "{\"name\":\"L'atelier \$HOME\",\"address\":\"line\\\\next\"}" ]]
+[[ $(cat "$temporary/secrets/discord_webhook_url") == https://discord.example/api/webhooks/test/fake-token ]]
+smtp_password=$(cat "$temporary/secrets/smtp_password")
 [[ $smtp_password =~ ^[[:xdigit:]]{64}$ ]]
-[[ $(cat "$temporary/da/secrets/mailpit_smtp_auth") == "ocazbike:$smtp_password" ]]
+[[ $(cat "$temporary/secrets/mailpit_smtp_auth") == "ocazbike:$smtp_password" ]]
 DISCORD_WEBHOOK_URL_B64="" bash "$temporary/infra/scripts/init-release-secrets.sh" >> "$temporary/output"
-[[ $(cat "$temporary/da/secrets/smtp_password") == "$smtp_password" ]]
-[[ ! -s "$temporary/da/secrets/discord_webhook_url" ]]
+[[ $(cat "$temporary/secrets/smtp_password") == "$smtp_password" ]]
+[[ ! -s "$temporary/secrets/discord_webhook_url" ]]
 
 export JWT_SECRET=01234567890123456789012345678901
 export BOOTSTRAP_ADMIN_PASSWORD=test-bootstrap-password
@@ -154,10 +154,10 @@ SMTP_FROM="Ocazbike <sender@gmail.com>" \
   bash "$ROOT/.github/scripts/prepare-release-secrets.sh" >> "$temporary/output"
 while IFS= read -r assignment; do export "$assignment"; done < "$GITHUB_ENV"
 bash "$temporary/infra/scripts/init-release-secrets.sh" >> "$temporary/output"
-[[ $(cat "$temporary/da/secrets/smtp_password") == abcd-efgh-ijkl-mnop ]]
-mailpit_password=$(cat "$temporary/da/secrets/mailpit_smtp_password")
+[[ $(cat "$temporary/secrets/smtp_password") == abcd-efgh-ijkl-mnop ]]
+mailpit_password=$(cat "$temporary/secrets/mailpit_smtp_password")
 [[ $mailpit_password != abcd-efgh-ijkl-mnop ]]
-[[ $(cat "$temporary/da/secrets/mailpit_smtp_auth") == "ocazbike:$mailpit_password" ]]
+[[ $(cat "$temporary/secrets/mailpit_smtp_auth") == "ocazbike:$mailpit_password" ]]
 grep -Fq "SMTP_HOST='smtp.gmail.com'" "$temporary/da/.env"
 grep -Fq "SMTP_FROM='Ocazbike <sender@gmail.com>'" "$temporary/da/.env"
 grep -Fq "OBSERVABILITY_ENVIRONMENT='release'" "$temporary/da/.env"
@@ -171,14 +171,14 @@ if grep -Eq 'JWT_SECRET|ENCRYPTION_KEY|GARAGE_|OPENOBSERVE_ROOT_|OPENOBSERVE_S3_
   echo "Secret remained in the Compose environment file." >&2
   exit 1
 fi
-original=$(sha256sum "$temporary/da/.env" "$temporary/da/secrets/encryption_key")
+original=$(sha256sum "$temporary/da/.env" "$temporary/secrets/encryption_key")
 ENCRYPTION_KEY_B64=$(printf '%064d' 0 | base64 -w 0)
 export ENCRYPTION_KEY_B64
 if bash "$temporary/infra/scripts/init-release-secrets.sh" >> "$temporary/output" 2>&1; then
   echo "Protected-key rotation was not rejected." >&2
   exit 1
 fi
-[[ $(sha256sum "$temporary/da/.env" "$temporary/da/secrets/encryption_key") == "$original" ]]
+[[ $(sha256sum "$temporary/da/.env" "$temporary/secrets/encryption_key") == "$original" ]]
 if grep -Eq 'Test-password-long1!|fake-token|abcd-efgh-ijkl-mnop' "$temporary/output"; then
   echo "A secret appeared in script output." >&2
   exit 1

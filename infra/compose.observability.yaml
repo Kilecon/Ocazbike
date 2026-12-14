@@ -101,6 +101,6 @@ volumes:
 
 secrets:
   openobserve_env:
-    file: ${VPS_DIR:-..}/da/secrets/openobserve.env
+    file: ${VPS_SECRETS_DIR:-${VPS_DIR:-..}/da/secrets}/openobserve.env
   openobserve_authorization:
-    file: ${VPS_DIR:-..}/da/secrets/openobserve_authorization
+    file: ${VPS_SECRETS_DIR:-${VPS_DIR:-..}/da/secrets}/openobserve_authorization

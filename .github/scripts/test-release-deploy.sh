@@ -8,7 +8,7 @@ cleanup() {
   find "$temporary" -depth -type d -empty -delete
 }
 trap cleanup EXIT
-mkdir -p "$temporary/da/secrets"
+mkdir -p "$temporary/da" "$temporary/secrets"
 
 sed -n '/^          script: |$/,$p' "$ROOT/.github/workflows/deploy-release.yml" |
   sed '1d;s/^            //' > "$temporary/deploy.sh"

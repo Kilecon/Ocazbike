@@ -423,28 +423,28 @@ volumes:
 
 secrets:
   jwt_secret:
-    file: ${VPS_DIR:-..}/da/secrets/jwt_secret
+    file: ${VPS_DIR:-..}/secrets/jwt_secret
   encryption_key:
-    file: ${VPS_DIR:-..}/da/secrets/encryption_key
+    file: ${VPS_DIR:-..}/secrets/encryption_key
   bootstrap_admin_password:
-    file: ${VPS_DIR:-..}/da/secrets/bootstrap_admin_password
+    file: ${VPS_DIR:-..}/secrets/bootstrap_admin_password
   discord_webhook_url:
-    file: ${VPS_DIR:-..}/da/secrets/discord_webhook_url
+    file: ${VPS_DIR:-..}/secrets/discord_webhook_url
   store_information_initial_data:
-    file: ${VPS_DIR:-..}/da/secrets/store_information_initial_data
+    file: ${VPS_DIR:-..}/secrets/store_information_initial_data
   smtp_password:
-    file: ${VPS_DIR:-..}/da/secrets/smtp_password
+    file: ${VPS_DIR:-..}/secrets/smtp_password
   mailpit_smtp_auth:
-    file: ${VPS_DIR:-..}/da/secrets/mailpit_smtp_auth
+    file: ${VPS_DIR:-..}/secrets/mailpit_smtp_auth
   garage_rpc_secret:
-    file: ${VPS_DIR:-..}/da/secrets/garage_rpc_secret
+    file: ${VPS_DIR:-..}/secrets/garage_rpc_secret
   garage_access_key:
-    file: ${VPS_DIR:-..}/da/secrets/garage_access_key
+    file: ${VPS_DIR:-..}/secrets/garage_access_key
   garage_secret_key:
-    file: ${VPS_DIR:-..}/da/secrets/garage_secret_key
+    file: ${VPS_DIR:-..}/secrets/garage_secret_key
   garage_credentials:
-    file: ${VPS_DIR:-..}/da/secrets/garage_credentials
+    file: ${VPS_DIR:-..}/secrets/garage_credentials
   openobserve_s3_access_key:
-    file: ${VPS_DIR:-..}/da/secrets/openobserve_s3_access_key
+    file: ${VPS_DIR:-..}/secrets/openobserve_s3_access_key
   openobserve_s3_secret_key:
-    file: ${VPS_DIR:-..}/da/secrets/openobserve_s3_secret_key
+    file: ${VPS_DIR:-..}/secrets/openobserve_s3_secret_key

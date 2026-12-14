@@ -4,10 +4,10 @@ set -euo pipefail
 SCRIPT_DIR=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 RELEASE_DIR=$(CDPATH= cd -- "$SCRIPT_DIR/../.." && pwd)
 : "${VPS_DIR:?Missing VPS_DIR}"
-webhook_file="$VPS_DIR/da/secrets/discord_webhook_url"
+webhook_file="$VPS_DIR/secrets/discord_webhook_url"
 
 if [[ ! -s "$webhook_file" ]]; then
-  echo "Configure da/secrets/discord_webhook_url before starting Falco." >&2
+  echo "Configure secrets/discord_webhook_url before starting Falco." >&2
   exit 1
 fi
 

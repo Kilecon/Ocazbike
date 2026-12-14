@@ -6,6 +6,7 @@ umask 077
 : "${VPS_DIR:?Missing VPS_DIR}"
 : "${RELEASE_DIR:?Missing RELEASE_DIR}"
 SHARED_APP_DIR="$VPS_DIR/da"
+SECRET_DIR="$VPS_DIR/secrets"
 COMPOSE_FILE="$RELEASE_DIR/infra/compose.release.yaml"
 
 : "${RELEASE_ENV_B64:?Missing encoded release environment}"
@@ -19,13 +20,13 @@ for name in JWT_SECRET BOOTSTRAP_ADMIN_PASSWORD ENCRYPTION_KEY GARAGE_RPC_SECRET
   fi
 done
 
-if [[ -L "$SHARED_APP_DIR/.env" || -L "$SHARED_APP_DIR/secrets" ]]; then
+if [[ -L "$SHARED_APP_DIR/.env" || -L "$SECRET_DIR" ]]; then
   echo "Refusing symlinked secret paths." >&2
   exit 1
 fi
-mkdir -p "$SHARED_APP_DIR/secrets"
-chmod 700 "$SHARED_APP_DIR/secrets"
-temporary=$(mktemp -d "$SHARED_APP_DIR/secrets/.release.XXXXXX")
+mkdir -p "$SECRET_DIR"
+chmod 700 "$SECRET_DIR"
+temporary=$(mktemp -d "$SECRET_DIR/.release.XXXXXX")
 files=(.env jwt_secret bootstrap_admin_password encryption_key garage_rpc_secret garage_access_key \
   garage_secret_key garage_credentials openobserve_root_email openobserve_root_password openobserve_s3_access_key \
   openobserve_s3_secret_key discord_webhook_url store_information_initial_data smtp_password \
@@ -63,7 +64,7 @@ done
 
 for file in "${files[@]}"; do
   [[ "$file" == .env ]] && continue
-  if [[ -L "$SHARED_APP_DIR/secrets/$file" ]]; then
+  if [[ -L "$SECRET_DIR/$file" ]]; then
     echo "Refusing symlinked secret: $file" >&2
     exit 1
   fi
@@ -71,8 +72,8 @@ done
 
 for file in encryption_key garage_rpc_secret garage_access_key garage_secret_key \
   openobserve_root_email openobserve_root_password openobserve_s3_access_key openobserve_s3_secret_key; do
-  if [[ -f "$SHARED_APP_DIR/secrets/$file" ]] &&
-    ! cmp -s "$SHARED_APP_DIR/secrets/$file" "$temporary/$file"; then
+  if [[ -f "$SECRET_DIR/$file" ]] &&
+    ! cmp -s "$SECRET_DIR/$file" "$temporary/$file"; then
     echo "$file differs from the VPS; a separate rotation is required." >&2
     exit 1
   fi
@@ -97,10 +98,10 @@ if [[ -f "$SHARED_APP_DIR/.env" ]]; then
 fi
 
 # Keep Mailpit's internal credential separate from the external SMTP secret.
-if [[ -s "$SHARED_APP_DIR/secrets/mailpit_smtp_password" ]]; then
-  cp "$SHARED_APP_DIR/secrets/mailpit_smtp_password" "$temporary/mailpit_smtp_password"
-elif [[ -s "$SHARED_APP_DIR/secrets/smtp_password" ]]; then
-  cp "$SHARED_APP_DIR/secrets/smtp_password" "$temporary/mailpit_smtp_password"
+if [[ -s "$SECRET_DIR/mailpit_smtp_password" ]]; then
+  cp "$SECRET_DIR/mailpit_smtp_password" "$temporary/mailpit_smtp_password"
+elif [[ -s "$SECRET_DIR/smtp_password" ]]; then
+  cp "$SECRET_DIR/smtp_password" "$temporary/mailpit_smtp_password"
 else
   head -c 32 /dev/urandom | od -An -tx1 | tr -d ' \n' > "$temporary/mailpit_smtp_password"
 fi
@@ -139,7 +140,7 @@ chmod 644 "$temporary/mailpit_smtp_password"
 chmod 644 "$temporary/mailpit_smtp_auth"
 for file in "${files[@]}"; do
   if [[ "$file" == .env ]]; then mv "$temporary/$file" "$SHARED_APP_DIR/.env"
-  else mv "$temporary/$file" "$SHARED_APP_DIR/secrets/$file"
+  else mv "$temporary/$file" "$SECRET_DIR/$file"
   fi
 done
 echo "Release secrets installed without displaying their values."

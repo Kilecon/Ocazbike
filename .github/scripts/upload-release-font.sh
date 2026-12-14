@@ -64,13 +64,13 @@ ssh_options=(
 )
 
 ssh "${ssh_options[@]}" -p "$VPS_SSH_PORT" "$VPS_USERNAME@$VPS_HOST" \
-  "mkdir -p '$VPS_DIR/da/secrets' && chmod 700 '$VPS_DIR/da/secrets'"
+  "mkdir -p '$VPS_DIR/secrets' && chmod 700 '$VPS_DIR/secrets'"
 
 scp -P "$VPS_SSH_PORT" "${ssh_options[@]}" \
   "$FONT" \
-  "$VPS_USERNAME@$VPS_HOST:$VPS_DIR/da/secrets/Chillax-Variable.woff2"
+  "$VPS_USERNAME@$VPS_HOST:$VPS_DIR/secrets/Chillax-Variable.woff2"
 
 ssh "${ssh_options[@]}" -p "$VPS_SSH_PORT" "$VPS_USERNAME@$VPS_HOST" \
-  "chmod 600 '$VPS_DIR/da/secrets/Chillax-Variable.woff2'"
+  "chmod 600 '$VPS_DIR/secrets/Chillax-Variable.woff2'"
 
 echo "Chillax font installed on the VPS."
