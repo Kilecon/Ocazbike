@@ -29,7 +29,7 @@ export function TruncatedCellText({
           className,
         )}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard focus reveals the full text tooltip
-        tabIndex={0}
+        tabIndex={0} // NOSONAR
       >
         {displaySource}
       </span>

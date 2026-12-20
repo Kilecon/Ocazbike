@@ -31,9 +31,10 @@ export function IconTooltip({
   const hide = () => setAnchor(null);
 
   return (
-    // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper only tracks hover/focus of its children to show a tooltip
-    <span
+    // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper only relays hover/focus of its children to show the tooltip
+    <span // NOSONAR
       className={cn("inline-flex", className)}
+      role="presentation"
       {...(standalone && { role: "img", "aria-label": label, tabIndex: 0 })}
       aria-describedby={anchor ? id : undefined}
       onMouseEnter={(event) => show(event.currentTarget)}

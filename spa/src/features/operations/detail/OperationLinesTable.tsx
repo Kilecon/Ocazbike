@@ -24,7 +24,7 @@ export function OperationLinesTable({
         className="min-h-0 flex-1 overflow-auto overscroll-contain"
         aria-label={t("billingLines")}
         // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must focus the scrollable region
-        tabIndex={0}
+        tabIndex={0} // NOSONAR
       >
         <table className="w-full min-w-[32rem] table-fixed border-collapse text-left [&_th]:border-b-2 [&_th]:border-control-border [&_th]:px-3 [&_th]:py-2 [&_th]:text-xs [&_th]:text-muted [&_td]:border-b [&_td]:border-border [&_td]:px-3 [&_td]:py-2 [&_td]:text-sm [&_td]:text-foreground">
           <colgroup>

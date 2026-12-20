@@ -48,6 +48,11 @@ export function DeadlineLegend() {
   );
 }
 
+const DEADLINE_TEXT_CLASSES = {
+  overdue: "text-destructive",
+  tomorrow: "text-[var(--oz-warning-text)]",
+} as const;
+
 export function EstimatedEndDate({
   value,
   closedAt,
@@ -77,15 +82,7 @@ export function EstimatedEndDate({
           />
         </IconTooltip>
       )}
-      <span
-        className={
-          status === "overdue"
-            ? "text-destructive"
-            : status === "tomorrow"
-              ? "text-[var(--oz-warning-text)]"
-              : undefined
-        }
-      >
+      <span className={status && DEADLINE_TEXT_CLASSES[status]}>
         {formatServiceDate(value, language)}
       </span>
     </span>

@@ -9,6 +9,7 @@ export {
   renderDocumentTemplateFromData,
 } from "./render";
 export { documentDataFromSnapshot } from "./snapshot";
+export { EMPTY_STORE_INFORMATION } from "./storeInformation";
 export { documentLogo, ocazbikeLogo } from "./templates/layout";
 export type {
   DocumentIssuer,

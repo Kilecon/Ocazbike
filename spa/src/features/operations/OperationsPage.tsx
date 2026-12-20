@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import type { TFunction } from "i18next";
 import { Plus } from "lucide-react";
 import { type ReactNode, useCallback, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -75,6 +76,51 @@ const DEFAULT_FILTERS: OperationFilterState = {
   statuses: [],
   search: "",
 };
+
+function buildActiveFilters({
+  filters,
+  t,
+  changeFilters,
+  clearSearchInput,
+}: Readonly<{
+  filters: OperationFilterState;
+  t: TFunction;
+  changeFilters: (
+    tab: OperationTab,
+    statuses: BillingDocumentStatus[],
+    search: string,
+  ) => void;
+  clearSearchInput: () => void;
+}>) {
+  const statusFilters = (filters.tab === "all" ? filters.statuses : []).map(
+    (status) => ({
+      key: status,
+      label: t(`status_${status}`),
+      removeLabel: t("operationRemoveFilter", {
+        filter: t(`status_${status}`),
+      }),
+      onRemove: () =>
+        changeFilters(
+          filters.tab,
+          filters.statuses.filter((value) => value !== status),
+          filters.search,
+        ),
+    }),
+  );
+  if (!filters.search) return statusFilters;
+  return [
+    ...statusFilters,
+    {
+      key: "client",
+      label: `${t("client")}: ${filters.search}`,
+      removeLabel: t("operationRemoveFilter", { filter: filters.search }),
+      onRemove: () => {
+        clearSearchInput();
+        changeFilters(filters.tab, filters.statuses, "");
+      },
+    },
+  ];
+}
 
 export function OperationsPage({
   type,
@@ -221,38 +267,12 @@ export function OperationsPage({
           activeFilters={
             clientId
               ? []
-              : [
-                  ...(filters.tab === "all" ? filters.statuses : []).map(
-                    (status) => ({
-                      key: status,
-                      label: t(`status_${status}`),
-                      removeLabel: t("operationRemoveFilter", {
-                        filter: t(`status_${status}`),
-                      }),
-                      onRemove: () =>
-                        changeFilters(
-                          filters.tab,
-                          filters.statuses.filter((value) => value !== status),
-                          filters.search,
-                        ),
-                    }),
-                  ),
-                  ...(filters.search
-                    ? [
-                        {
-                          key: "client",
-                          label: `${t("client")}: ${filters.search}`,
-                          removeLabel: t("operationRemoveFilter", {
-                            filter: filters.search,
-                          }),
-                          onRemove: () => {
-                            setSearchInput("");
-                            changeFilters(filters.tab, filters.statuses, "");
-                          },
-                        },
-                      ]
-                    : []),
-                ]
+              : buildActiveFilters({
+                  filters,
+                  t,
+                  changeFilters,
+                  clearSearchInput: () => setSearchInput(""),
+                })
           }
           clearFiltersLabel={t("operationClearFilters")}
           onClearFilters={() => {

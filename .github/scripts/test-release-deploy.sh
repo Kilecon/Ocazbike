@@ -82,6 +82,7 @@ docker() {
       case "$tagged_image" in
         *:sha-test-commit-123-2) record_step "tag-$service" ;;
         *:release) record_step "tag-release-$service" ;;
+        *) return 2 ;;
       esac ;;
     'image push')
       local tagged_image=$3

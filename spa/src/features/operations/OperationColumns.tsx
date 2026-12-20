@@ -18,6 +18,27 @@ export function useOperationColumns({
   statusFilter?: ReactNode;
 }>): GridColumn<BillingOperationListItemDTO>[] {
   const { t, i18n } = useTranslation();
+  const documentsColumn = (
+    kind: "quote" | "invoice",
+    title: string,
+  ): GridColumn<BillingOperationListItemDTO> => ({
+    key: kind,
+    title,
+    render: (item) => (
+      <OperationDocuments
+        operationId={item.id}
+        type={type ?? item.type}
+        snapshots={item.snapshots}
+        kinds={[kind]}
+        labels={{
+          quote: t("openQuote"),
+          invoice: t("openInvoice"),
+          missingQuote: t("missingQuote"),
+          missingInvoice: t("missingInvoice"),
+        }}
+      />
+    ),
+  });
   return [
     {
       key: "client",
@@ -113,42 +134,8 @@ export function useOperationColumns({
       filter: statusFilter,
       render: (item) => <StatusBadge status={item.status} />,
     },
-    {
-      key: "quote",
-      title: t("settingsQuoteTemplate"),
-      render: (item) => (
-        <OperationDocuments
-          operationId={item.id}
-          type={type ?? item.type}
-          snapshots={item.snapshots}
-          kinds={["quote"]}
-          labels={{
-            quote: t("openQuote"),
-            invoice: t("openInvoice"),
-            missingQuote: t("missingQuote"),
-            missingInvoice: t("missingInvoice"),
-          }}
-        />
-      ),
-    },
-    {
-      key: "invoice",
-      title: t("settingsInvoiceTemplate"),
-      render: (item) => (
-        <OperationDocuments
-          operationId={item.id}
-          type={type ?? item.type}
-          snapshots={item.snapshots}
-          kinds={["invoice"]}
-          labels={{
-            quote: t("openQuote"),
-            invoice: t("openInvoice"),
-            missingQuote: t("missingQuote"),
-            missingInvoice: t("missingInvoice"),
-          }}
-        />
-      ),
-    },
+    documentsColumn("quote", t("settingsQuoteTemplate")),
+    documentsColumn("invoice", t("settingsInvoiceTemplate")),
     {
       key: "emailStatus",
       title: t("emailDeliveryStatus"),

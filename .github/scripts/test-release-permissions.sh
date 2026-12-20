@@ -246,7 +246,7 @@ for attempt in 1 2; do
     import { strict as assert } from "node:assert";
     const now = BigInt(Date.now()) * 1_000_000n;
     const post = async (path, body) => {
-      const response = await fetch(`http://otel-collector:4318/v1/${path}`, {
+      const response = await fetch(`http://otel-collector:4318/v1/${path}`, { // NOSONAR: internal compose network
         method: "POST", headers: { "content-type": "application/json" },
         body: JSON.stringify(body),
       });
