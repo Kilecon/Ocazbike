@@ -1,6 +1,4 @@
-import {
-  type DocumentIssuer,
-} from "@ocazbike/billing-documents";
+import type { DocumentIssuer } from "@ocazbike/billing-documents";
 import { formatPhoneNumber } from "../../../kernel/phoneNumber";
 
 export { EMPTY_STORE_INFORMATION } from "@ocazbike/billing-documents";
