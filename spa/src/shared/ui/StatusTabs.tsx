@@ -67,7 +67,7 @@ export function StatusTabs<T extends string>({
           aria-controls={panelId}
           tabIndex={selected === tab.value ? 0 : -1}
           title={title}
-          className={`min-h-10 min-w-fit flex-1 rounded-full px-4 text-sm text-foreground transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-0.125rem] focus-visible:outline-focus ${selected === tab.value ? "oz-operation-tab-active font-bold" : "hover:bg-surface-muted"}`}
+          className={`min-h-10 min-w-fit flex-1 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-0.125rem] focus-visible:outline-focus ${selected === tab.value ? "oz-operation-tab-active font-bold" : "text-foreground hover:bg-surface-muted active:bg-surface-pressed"}`}
           onClick={() => onSelect(tab.value)}
           onKeyDown={(event) => handleKeyDown(event, index)}
         >

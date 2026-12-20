@@ -38,7 +38,7 @@ export interface BillingOperationInput {
 
 export interface OperationListParams {
   clientId?: number;
-  type: BillingDocumentType;
+  type?: BillingDocumentType;
   page?: number;
   limit?: number;
   status?: BillingDocumentStatus;
@@ -50,10 +50,10 @@ export function getOperations(
   options: OperationListParams & { signal?: AbortSignal },
 ): Promise<BillingOperationPageDTO> {
   const query = new URLSearchParams({
-    type: options.type,
     page: String(options.page ?? 1),
     limit: String(options.limit ?? 50),
   });
+  if (options.type) query.set("type", options.type);
   if (options.clientId) query.set("clientId", String(options.clientId));
   if (options.statuses?.length) query.set("status", options.statuses.join(","));
   else if (options.status) query.set("status", options.status);

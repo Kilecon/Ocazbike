@@ -94,6 +94,7 @@ export function DatePicker({
   autoFocus?: boolean;
 }>) {
   const { i18n } = useTranslation();
+  const [keyboard, setKeyboard] = useState(false);
   const [month, setMonth] = useState(() => isoToDate(value) ?? new Date());
   const currentYear = new Date().getFullYear();
   const selectedYear = isoToDate(value)?.getFullYear() ?? currentYear;
@@ -103,36 +104,42 @@ export function DatePicker({
   }, [value]);
 
   return (
-    <DayPicker
-      className="oz-date-picker"
-      mode="single"
-      required
-      locale={localeFor(i18n.language)}
-      weekStartsOn={1}
-      formatters={{
-        formatWeekdayName: (date) =>
-          format(date, "EEE", { locale: localeFor(i18n.language) }).replace(
-            /\.$/,
-            "",
-          ),
-      }}
-      captionLayout="dropdown"
-      navLayout="after"
-      startMonth={new Date(Math.min(currentYear - 100, selectedYear), 0)}
-      endMonth={new Date(Math.max(currentYear + 100, selectedYear), 11)}
-      month={month}
-      onMonthChange={setMonth}
-      selected={isoToDate(value)}
-      autoFocus={autoFocus}
-      components={{ Dropdown: CalendarDropdown, Chevron: CalendarChevron }}
-      onSelect={(date) => {
-        if (date) onChange(format(date, "yyyy-MM-dd"));
-      }}
-    />
+    <div
+      className="contents"
+      data-keyboard={keyboard}
+      onKeyDownCapture={() => setKeyboard(true)}
+      onPointerDownCapture={() => setKeyboard(false)}
+    >
+      <DayPicker
+        className="oz-date-picker"
+        mode="single"
+        required
+        locale={localeFor(i18n.language)}
+        weekStartsOn={1}
+        formatters={{
+          formatWeekdayName: (date) =>
+            format(date, "EEE", { locale: localeFor(i18n.language) }).replace(
+              /\.$/,
+              "",
+            ),
+        }}
+        captionLayout="dropdown"
+        navLayout="after"
+        startMonth={new Date(Math.min(currentYear - 100, selectedYear), 0)}
+        endMonth={new Date(Math.max(currentYear + 100, selectedYear), 11)}
+        month={month}
+        onMonthChange={setMonth}
+        selected={isoToDate(value)}
+        autoFocus={autoFocus}
+        components={{ Dropdown: CalendarDropdown, Chevron: CalendarChevron }}
+        onSelect={(date) => {
+          if (date) onChange(format(date, "yyyy-MM-dd"));
+        }}
+      />
+    </div>
   );
 }
 
-/** Date field localized with the browser language, unlike native date inputs. */
 export function DateInput({
   id,
   value,

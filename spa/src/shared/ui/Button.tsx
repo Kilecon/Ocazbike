@@ -21,7 +21,7 @@ const buttonVariants = cva(
       size: {
         default:
           "min-h-10 px-5 py-2 text-[length:var(--oz-figma-tokens-sizes-sizes-text-xs)]",
-        sm: "min-h-9 px-3 py-1.5 text-[length:var(--oz-figma-tokens-sizes-sizes-text-xss)]",
+        sm: "min-h-9 p-2 text-[length:var(--oz-figma-tokens-sizes-sizes-text-xss)]",
         icon: "size-10",
       },
     },

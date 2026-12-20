@@ -6,10 +6,9 @@ import { Input } from "@/shared/ui/Input";
 import { formatAmount, type OperationLineForm } from "../model/billingLines";
 import type { BillingRow } from "./useBillingLines";
 
-// Amounts and VAT are typed, not incremented: hide spinners and block arrow/wheel steps.
 const noStepperInputProps = {
   className:
-    "text-right tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
+    "tabular-nums [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none",
   onKeyDown: (event: KeyboardEvent<HTMLInputElement>) => {
     if (event.key === "ArrowUp" || event.key === "ArrowDown") {
       event.preventDefault();
@@ -50,10 +49,9 @@ export function BillingLinesEditor({
       <section
         className="min-h-0 overflow-auto overscroll-contain"
         aria-label={t("billingLines")}
-        // biome-ignore lint/a11y/noNoninteractiveTabindex: The scroll region must be keyboard accessible.
-        tabIndex={0} // NOSONAR - intentionally keyboard-focusable scroll region
+        tabIndex={0}
       >
-        <table className="w-full min-w-[68rem] table-fixed border-collapse text-left [&_td]:px-1.5 [&_td]:py-2 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_th]:px-1.5 [&_th]:pb-2 [&_th]:text-xs [&_th]:font-medium [&_th:first-child]:pl-0 [&_th:last-child]:pr-0">
+        <table className="w-full min-w-[68rem] table-fixed border-collapse text-left [&_td]:px-1.5 [&_td]:py-1.5 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_tr:first-child_td]:pt-4 [&_tr:last-child_td]:pb-4 [&_th]:px-1.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th:first-child]:pl-0 [&_th:last-child]:pr-0">
           <colgroup>
             <col />
             <col className="w-[9.375rem]" span={5} />
@@ -62,21 +60,11 @@ export function BillingLinesEditor({
           <thead className="sticky top-0 z-10 bg-[var(--oz-input-surface-disabled)]">
             <tr>
               <th scope="col">{t("description")}*</th>
-              <th scope="col" className="text-right">
-                {t("quantity")}*
-              </th>
-              <th scope="col" className="text-right">
-                {t("unitPrice")}*
-              </th>
-              <th scope="col" className="text-right">
-                {t("vatRate")}*
-              </th>
-              <th scope="col" className="text-right">
-                {t("lineDiscountAmount")}
-              </th>
-              <th scope="col" className="text-right">
-                {t("lineTotalAmount")}
-              </th>
+              <th scope="col">{t("quantity")}*</th>
+              <th scope="col">{t("unitPriceIncludingTax")}*</th>
+              <th scope="col">{t("vatRate")}*</th>
+              <th scope="col">{t("lineDiscountAmountIncludingTax")}</th>
+              <th scope="col">{t("lineTotalAmount")}</th>
               <th scope="col">
                 <span className="sr-only">{t("usersActions")}</span>
               </th>
@@ -89,6 +77,7 @@ export function BillingLinesEditor({
                   <Input
                     id={`operation-line-description-${line.id}`}
                     aria-label={t("description")}
+                    placeholder={t("enterText")}
                     value={line.description}
                     onChange={(event) =>
                       onUpdate(index, "description", event.target.value)
@@ -101,7 +90,8 @@ export function BillingLinesEditor({
                     <Input
                       id={`operation-line-quantity-${line.id}`}
                       aria-label={t("quantity")}
-                      className={`${noStepperInputProps.className} pr-16 text-right tabular-nums aria-invalid:pr-22`}
+                      placeholder={t("enterValue")}
+                      className={`${noStepperInputProps.className} pr-16 tabular-nums aria-invalid:pr-22`}
                       type="number"
                       min="1"
                       step="1"
@@ -111,7 +101,7 @@ export function BillingLinesEditor({
                       }
                       required
                     />
-                    <div className="absolute top-1 right-1 grid h-8 w-12 grid-cols-2">
+                    <div className="absolute top-1 right-1 flex h-8 w-[3.25rem] items-center">
                       <Button
                         type="button"
                         variant="ghost"
@@ -133,6 +123,10 @@ export function BillingLinesEditor({
                       >
                         <Minus className="size-4" aria-hidden="true" />
                       </Button>
+                      <span
+                        className="h-6 w-px shrink-0 bg-control-border"
+                        aria-hidden="true"
+                      />
                       <Button
                         type="button"
                         variant="ghost"
@@ -162,7 +156,8 @@ export function BillingLinesEditor({
                   <Input
                     {...noStepperInputProps}
                     id={`operation-line-price-${line.id}`}
-                    aria-label={t("unitPrice")}
+                    aria-label={t("unitPriceIncludingTax")}
+                    placeholder="0.00"
                     type="number"
                     min="0"
                     step="0.01"
@@ -178,6 +173,7 @@ export function BillingLinesEditor({
                     {...noStepperInputProps}
                     id={`operation-line-vat-${line.id}`}
                     aria-label={t("vatRate")}
+                    placeholder={t("enterValue")}
                     type="number"
                     min="0"
                     max="100"
@@ -193,7 +189,8 @@ export function BillingLinesEditor({
                   <Input
                     {...noStepperInputProps}
                     id={`operation-line-discount-amount-${line.id}`}
-                    aria-label={t("lineDiscountAmount")}
+                    aria-label={t("lineDiscountAmountIncludingTax")}
+                    placeholder="0.00"
                     type="number"
                     min="0"
                     max={Math.max(
@@ -211,7 +208,8 @@ export function BillingLinesEditor({
                   <Input
                     id={`operation-line-total-${line.id}`}
                     aria-label={t("lineTotalAmount")}
-                    className="text-right tabular-nums"
+                    className="tabular-nums"
+                    placeholder="0.00"
                     value={billingLine.total}
                     readOnly
                   />
@@ -251,7 +249,7 @@ export function BillingLinesEditor({
                     [
                       ["description", t("description")],
                       ["quantity", t("quantity")],
-                      ["unitPrice", t("unitPrice")],
+                      ["unitPrice", t("unitPriceIncludingTax")],
                       ["vatRate", t("vatRate")],
                     ] as const
                   ).map(([field, label]) => (
@@ -260,11 +258,13 @@ export function BillingLinesEditor({
                         id={`operation-line-discount-${field}-${line.id}`}
                         aria-label={label}
                         className={
-                          field === "description"
-                            ? undefined
-                            : "text-right tabular-nums"
+                          field === "description" ? undefined : "tabular-nums"
                         }
-                        value={discountLine[field]}
+                        value={
+                          field === "unitPrice"
+                            ? (-Number(line.discount)).toFixed(2)
+                            : discountLine[field]
+                        }
                         readOnly
                       />
                     </td>
@@ -274,7 +274,7 @@ export function BillingLinesEditor({
                     <Input
                       id={`operation-line-discount-total-${line.id}`}
                       aria-label={t("lineTotalAmount")}
-                      className="text-right tabular-nums"
+                      className="tabular-nums"
                       value={discountLine.total}
                       readOnly
                     />

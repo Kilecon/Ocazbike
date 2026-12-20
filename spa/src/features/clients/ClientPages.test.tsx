@@ -122,53 +122,77 @@ describe("client pages", () => {
         </CurrentUserContext.Provider>
       </AdminToastProvider>,
     );
-    const details = element("dl");
-    const grid = element("table");
-    for (const style of ["text-base", "leading-[1.3]"]) {
-      expect(details.classList.contains(style)).toBe(true);
-      expect(grid.classList.contains(style)).toBe(true);
+    await waitFor(() => hasElement("#client-email"));
+    const field = (id: string) => element(`#${id}`) as HTMLInputElement;
+    // Controls inside a disabled fieldset are disabled with it.
+    const disabled = (id: string) =>
+      field(id).disabled ||
+      (field(id).closest("fieldset") as HTMLFieldSetElement | null)
+        ?.disabled === true;
+    for (const id of [
+      "client-firstname",
+      "client-lastname",
+      "client-email",
+      "client-phone",
+      "client-address",
+      "client-address-complement",
+      "client-identity-card-number",
+      "client-since",
+    ]) {
+      expect(disabled(id)).toBe(true);
     }
-    const labels = [...details.querySelectorAll("dt")];
-    expect(labels.map((label) => label.textContent)).toContain(
-      fr.clientIdentityCardNumber,
+    expect(field("client-phone").value).toBe("");
+    expect((element("#client-private-note") as HTMLTextAreaElement).value).toBe(
+      "Note client",
     );
-    expect(details.textContent).toContain("Note client");
-    expect(details.textContent).not.toContain("(facultatif)");
+    expect(dom.container.querySelector("dl")).toBeNull();
+    expect(dom.container.querySelector("dialog")).toBeNull();
     expect(
-      labels.every(
-        (label) =>
-          label.classList.contains("font-medium") &&
-          label.classList.contains("text-muted"),
-      ),
-    ).toBe(true);
-    expect(details.querySelector("input, textarea")).toBeNull();
+      dom.container
+        .querySelector('label[for="client-firstname"]')
+        ?.textContent?.includes("*"),
+    ).toBe(false);
+
     await click(button(fr.editClient));
-    expect(
-      element('label[for="client-identity-card-number"]').textContent,
-    ).toBe(fr.clientIdentityCardNumber);
+    expect(disabled("client-email")).toBe(false);
+    expect(field("client-since").readOnly).toBe(true);
+    expect(dom.container.querySelector("dialog")).toBeNull();
     expect(element('label[for="client-address-complement"]').textContent).toBe(
       "Complément d’adresse",
     );
-    expect(
-      element('label[for="client-identity-card-number"]').textContent,
-    ).toBe("Numéro de carte d’identité");
+    expect(element('label[for="client-firstname"]').textContent).toBe(
+      `${fr.clientFirstName}*`,
+    );
     await setValue(element("#client-email"), "discard@example.test");
     await click(button(fr.cancel));
-    await click(button(fr.editClient));
-    expect((element("#client-email") as HTMLInputElement).value).toBe(
-      "ada@example.test",
+    expect(disabled("client-email")).toBe(true);
+    expect(field("client-email").value).toBe("ada@example.test");
+
+    await click(button(fr.switchToProfessional));
+    expect(element("dialog").textContent).toContain(
+      fr.switchToProfessionalTitle,
     );
+    await click(button(fr.cancel));
+    expect(dom.container.querySelector("dialog")).toBeNull();
+    expect(dom.container.querySelector("#client-company")).toBeNull();
+    await click(button(fr.switchToProfessional));
+    await click(
+      [...dom.container.querySelectorAll("dialog button")].find(
+        (item) => item.textContent === fr.switchToProfessional,
+      ) as unknown as HTMLElement,
+    );
+    expect(dom.container.querySelector("dialog")).toBeNull();
+    expect(disabled("client-company")).toBe(false);
     await setValue(element("#client-email"), " new@example.test ");
-    await click(element("#client-type-professional"));
     await setValue(element("#client-company"), "  Cycle Co  ");
-    await submit("dialog form");
+    await submit("form");
     expect(saved).toMatchObject({
       email: "new@example.test",
       isProfessional: true,
       companyName: "Cycle Co",
       siret: null,
     });
-    expect(dom.container.querySelector("dialog")).toBeNull();
-    expect(dom.container.textContent).toContain("Cycle Co");
+    await waitFor(() => disabled("client-company"));
+    expect(field("client-company").value).toBe("Cycle Co");
   });
 });

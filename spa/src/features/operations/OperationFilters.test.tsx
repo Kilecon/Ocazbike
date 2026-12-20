@@ -160,7 +160,6 @@ describe("operation grid filters", () => {
         />
       </I18nextProvider>,
     );
-    expect(html).toContain("max-w-[30rem]");
     expect(html).toContain("lucide-search");
     expect(html).toContain('type="search"');
     expect(html).toContain('maxLength="50"');

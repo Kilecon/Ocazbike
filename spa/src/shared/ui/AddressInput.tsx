@@ -29,6 +29,8 @@ export function AddressInput({
   maxLength,
   required,
   disabled,
+  readOnly,
+  placeholder,
 }: Readonly<{
   id: string;
   value: string;
@@ -38,13 +40,14 @@ export function AddressInput({
   maxLength?: number;
   required?: boolean;
   disabled?: boolean;
+  readOnly?: boolean;
+  placeholder?: string;
 }>) {
   const { t } = useTranslation();
   const listboxId = useId();
   const [suggestions, setSuggestions] = useState<AddressSuggestion[]>([]);
   const [activeIndex, setActiveIndex] = useState(-1);
   const [open, setOpen] = useState(false);
-  // Only search after user typing, never for the initial or a selected value.
   const typedRef = useRef(false);
 
   useEffect(() => {
@@ -111,6 +114,8 @@ export function AddressInput({
     maxLength,
     required,
     disabled,
+    readOnly,
+    placeholder,
     role: "combobox",
     autoComplete: "off",
     "aria-autocomplete": "list" as const,
@@ -128,10 +133,7 @@ export function AddressInput({
       {multiline ? (
         <textarea
           {...comboboxProps}
-          className={cn(
-            "oz-input min-h-20 w-full px-3 py-2.5 text-foreground",
-            className,
-          )}
+          className={cn("oz-input min-h-20 w-full px-3 py-2.5", className)}
           onChange={(event) => change(event.target.value)}
         />
       ) : (
@@ -152,7 +154,8 @@ export function AddressInput({
             <div
               className={cn(
                 "cursor-pointer rounded px-3 py-2 text-sm text-foreground",
-                index === activeIndex && "bg-primary/10",
+                index === activeIndex &&
+                  "bg-mint hover:bg-[var(--oz-mint-hover)] active:bg-[var(--oz-mint-pressed)]",
               )}
               id={`${listboxId}-${index}`}
               key={suggestion.id}

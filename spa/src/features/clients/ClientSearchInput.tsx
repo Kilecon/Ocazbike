@@ -13,21 +13,21 @@ export function ClientSearchInput({
 }>) {
   const { t } = useTranslation();
   return (
-    <div className="mx-auto flex w-full max-w-[30rem] min-w-0 items-center gap-[0.5rem]">
-      <Search
-        className="size-[1.25rem] shrink-0 text-muted"
-        aria-hidden="true"
-      />
-      <Input
-        className="min-w-0"
-        id={id}
-        type="search"
-        aria-label={t("searchClient")}
-        maxLength={50}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        placeholder={t("clientSearchPlaceholder")}
-      />
-    </div>
+    <Input
+      className="min-w-0"
+      id={id}
+      type="search"
+      aria-label={t("searchClient")}
+      maxLength={50}
+      value={value}
+      onChange={(event) => onChange(event.target.value)}
+      placeholder={t("clientSearchPlaceholder")}
+      endAdornment={
+        <Search
+          className="pointer-events-none size-5 text-muted"
+          aria-hidden="true"
+        />
+      }
+    />
   );
 }

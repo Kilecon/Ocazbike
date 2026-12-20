@@ -18,6 +18,33 @@ afterEach(async () => {
 const { element } = domQueries(() => dom);
 
 describe("StatusTabs", () => {
+  it("lets the selected tab use its themed button text color", async () => {
+    dom = await createDom();
+    await dom.render(
+      <StatusTabs
+        id="colors"
+        panelId="panel"
+        label="Status"
+        selected="all"
+        onSelect={() => {}}
+        tabs={[
+          { value: "all", label: "All" },
+          { value: "active", label: "Active" },
+        ]}
+      />,
+    );
+
+    expect(
+      element("#colors-all").classList.contains("oz-operation-tab-active"),
+    ).toBe(true);
+    expect(element("#colors-all").classList.contains("text-foreground")).toBe(
+      false,
+    );
+    expect(
+      element("#colors-active").classList.contains("text-foreground"),
+    ).toBe(true);
+  });
+
   it("moves status tabs with keyboard, including wrapping and Home/End", async () => {
     dom = await createDom();
     function Tabs() {

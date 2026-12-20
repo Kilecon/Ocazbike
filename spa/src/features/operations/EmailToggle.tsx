@@ -20,7 +20,7 @@ export function EmailToggle({
   const { t } = useTranslation();
   const hintId = `${id}-hint`;
   return (
-    <div className="grid gap-1">
+    <div className="relative grid gap-1">
       <label
         className={
           variant === "switch"
@@ -45,7 +45,7 @@ export function EmailToggle({
         {label}
       </label>
       {missingEmail && (
-        <p id={hintId} className="m-0 text-xs text-muted">
+        <p id={hintId} className="oz-additional-text m-0 w-max text-muted">
           {t("clientEmailMissingHint")}
         </p>
       )}

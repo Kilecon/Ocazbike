@@ -4,6 +4,7 @@ import type { BillingLineInput } from "../api";
 import {
   amountForLine,
   discountForLine,
+  excludingTaxPrice,
   type OperationLineForm,
 } from "../model/billingLines";
 
@@ -30,7 +31,8 @@ export function useBillingLines() {
         billingLine: {
           description: line.description,
           quantity: line.quantity,
-          unitPrice: line.unitPrice,
+          unitPrice:
+            excludingTaxPrice(line.unitPrice, line.vatRate) ?? line.unitPrice,
           vatRate: line.vatRate,
           discount: "0",
           total: amountForLine(line),
@@ -65,7 +67,6 @@ export function useBillingLines() {
         lineIndex === index ? { ...line, [key]: value } : line,
       ),
     );
-  // The last line is cleared rather than removed so the table never empties.
   const removeLine = (index: number) =>
     setLines((current) =>
       current.length === 1

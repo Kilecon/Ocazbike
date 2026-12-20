@@ -5,6 +5,24 @@ import { Button } from "@/shared/ui/Button";
 import { canResendNotification } from "./notification";
 import type { SupportRequestDTO } from "./types";
 
+function useNotificationStatus(request: SupportRequestDTO) {
+  const { t, i18n } = useTranslation();
+  return request.discordNotifiedAt
+    ? t("emailSentOn", {
+        date: formatLocalDate(
+          new Date(request.discordNotifiedAt).getTime(),
+          i18n.language,
+        ),
+      })
+    : t("emailNotSent");
+}
+
+export function SupportNotificationStatus({
+  request,
+}: Readonly<{ request: SupportRequestDTO }>) {
+  return <span>{useNotificationStatus(request)}</span>;
+}
+
 export function SupportNotificationCell({
   request,
   resending,
@@ -14,7 +32,7 @@ export function SupportNotificationCell({
   resending: boolean;
   onResend: (request: SupportRequestDTO) => void;
 }>) {
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const canResend = canResendNotification(request);
   const isSending =
     (request.discordNotificationStatus === "sending" && !canResend) ||
@@ -22,34 +40,22 @@ export function SupportNotificationCell({
   const actionLabel = t(
     isSending ? "supportNotificationSending" : "supportNotificationResend",
   );
-  const notificationStatus = request.discordNotifiedAt
-    ? t("emailSentOn", {
-        date: formatLocalDate(
-          new Date(request.discordNotifiedAt).getTime(),
-          i18n.language,
-        ),
-      })
-    : t("emailNotSent");
+  const notificationStatus = useNotificationStatus(request);
 
   return (
-    <div className="grid min-w-0 justify-items-start gap-1">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={!canResend || isSending}
-        title={
-          request.status === "closed" ? t("supportClosedNoResend") : undefined
-        }
-        aria-label={`${actionLabel} — ${notificationStatus}`}
-        onClick={() => onResend(request)}
-      >
-        <Bell size="0.9375rem" aria-hidden="true" />
-        {actionLabel}
-      </Button>
-      <span className="text-xs whitespace-nowrap text-muted">
-        {notificationStatus}
-      </span>
-    </div>
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={!canResend || isSending}
+      title={
+        request.status === "closed" ? t("supportClosedNoResend") : undefined
+      }
+      aria-label={`${actionLabel} — ${notificationStatus}`}
+      onClick={() => onResend(request)}
+    >
+      <Bell size="0.9375rem" aria-hidden="true" />
+      {actionLabel}
+    </Button>
   );
 }

@@ -2,6 +2,8 @@ import { X } from "lucide-react";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/Button";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { Select } from "@/shared/ui/Select";
 import type { OperationTransition } from "../model/workflow";
 import type { BillingPaymentMethod } from "../types";
 
@@ -12,6 +14,12 @@ const paymentOptions = [
   ["cash", "payment_cash"],
 ] as const satisfies ReadonlyArray<readonly [BillingPaymentMethod, string]>;
 
+function inDisplayOrder(transitions: OperationTransition[]) {
+  const rank = (transition: OperationTransition) =>
+    transition.transition === "reject" ? 0 : 1;
+  return [...transitions].sort((a, b) => rank(a) - rank(b));
+}
+
 export function OperationActions({
   saving,
   payment,
@@ -21,7 +29,6 @@ export function OperationActions({
   onTransition,
 }: Readonly<{
   saving: boolean;
-  /** Invoice still to settle; a zero-total invoice is paid automatically. */
   payment: "none" | "due" | "zero";
   transitions: OperationTransition[];
   onClose: () => void;
@@ -31,6 +38,8 @@ export function OperationActions({
   const { t } = useTranslation();
   const [paymentMethod, setPaymentMethod] =
     useState<BillingPaymentMethod>("card");
+  const [pendingRejection, setPendingRejection] =
+    useState<OperationTransition | null>(null);
 
   return (
     <footer className="flex shrink-0 flex-wrap items-end justify-end gap-3 border-t border-border p-5 max-[35rem]:[&>button]:w-full">
@@ -48,10 +57,14 @@ export function OperationActions({
       )}
       {payment === "due" && (
         <>
-          <label className="grid gap-1 text-sm text-foreground">
+          <label
+            className="grid gap-1 text-sm text-foreground"
+            htmlFor="operation-payment-method"
+          >
             {t("paymentMethod")}
-            <select
-              className="oz-input min-h-11 px-3 text-foreground"
+            <Select
+              id="operation-payment-method"
+              containerClassName="min-w-44"
               value={paymentMethod}
               onChange={(event) => {
                 const selected = paymentOptions.find(
@@ -65,7 +78,7 @@ export function OperationActions({
                   {t(label)}
                 </option>
               ))}
-            </select>
+            </Select>
           </label>
           <Button
             type="button"
@@ -76,16 +89,43 @@ export function OperationActions({
           </Button>
         </>
       )}
-      {transitions.map((transition) => (
-        <Button
-          type="button"
-          key={transition.label}
-          disabled={saving}
-          onClick={() => onTransition(transition)}
-        >
-          {t(transition.label)}
-        </Button>
-      ))}
+      {inDisplayOrder(transitions).map((transition) =>
+        transition.transition === "reject" ? (
+          <Button
+            type="button"
+            key={transition.label}
+            variant="outline"
+            negative
+            disabled={saving}
+            onClick={() => setPendingRejection(transition)}
+          >
+            {t(transition.label)}
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            key={transition.label}
+            disabled={saving}
+            onClick={() => onTransition(transition)}
+          >
+            {t(transition.label)}
+          </Button>
+        ),
+      )}
+      {pendingRejection && (
+        <ConfirmDialog
+          title={t("rejectQuoteConfirmTitle")}
+          message={t("rejectQuoteConfirmMessage")}
+          confirmLabel={t("rejectQuote")}
+          negative
+          busy={saving}
+          onCancel={() => setPendingRejection(null)}
+          onConfirm={() => {
+            onTransition(pendingRejection);
+            setPendingRejection(null);
+          }}
+        />
+      )}
     </footer>
   );
 }

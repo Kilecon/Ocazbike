@@ -9,7 +9,7 @@ interface TagProps {
 export function Tag({ label, removeLabel, onRemove }: TagProps) {
   return (
     <button
-      className="oz-tag inline-flex min-h-8 max-w-full items-center overflow-hidden rounded-full border border-control-border bg-surface-muted p-0 text-left text-base font-normal text-foreground transition-colors hover:bg-surface oz-focus-ring"
+      className="oz-tag inline-flex min-h-8 max-w-full items-center overflow-hidden rounded-full border border-control-border p-0 text-left text-base font-normal text-foreground transition-colors oz-focus-ring"
       type="button"
       aria-label={removeLabel}
       onClick={onRemove}

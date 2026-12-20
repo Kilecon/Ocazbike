@@ -33,7 +33,6 @@ function emailErrorKey(code: string | undefined) {
     : undefined;
 }
 
-/** Toasts the outcome of an email requested alongside a create or pay action. */
 export function useBillingEmailFeedback() {
   const { t } = useTranslation();
   const { showToast } = useAdminToast();
@@ -61,7 +60,6 @@ export function useBillingEmailFeedback() {
   );
 }
 
-/** The invoice supersedes the quote once it exists. */
 export function emailableSnapshot<T extends Pick<BillingSnapshotDTO, "kind">>(
   snapshots: readonly T[],
 ): T | undefined {
@@ -145,23 +143,20 @@ export function OperationEmailButton({
   };
 
   return (
-    <div className="grid justify-items-start gap-1">
-      <Button
-        type="button"
-        size="sm"
-        variant="outline"
-        disabled={sending || disabledReason !== undefined}
-        title={disabledReason ?? actionLabel}
-        aria-label={`${actionLabel} — ${sentStatus}`}
-        onClick={(event) => {
-          event.stopPropagation();
-          void send();
-        }}
-      >
-        <Mail size="0.9375rem" aria-hidden="true" />
-        {actionText}
-      </Button>
-      <span className="text-xs text-muted">{sentStatus}</span>
-    </div>
+    <Button
+      type="button"
+      size="sm"
+      variant="outline"
+      disabled={sending || disabledReason !== undefined}
+      title={disabledReason ?? actionLabel}
+      aria-label={`${actionLabel} — ${sentStatus}`}
+      onClick={(event) => {
+        event.stopPropagation();
+        void send();
+      }}
+    >
+      <Mail size="0.9375rem" aria-hidden="true" />
+      {actionText}
+    </Button>
   );
 }

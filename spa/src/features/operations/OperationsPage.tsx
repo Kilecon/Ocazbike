@@ -19,6 +19,7 @@ import {
 } from "./OperationFilters";
 import { OperationStatusTabs } from "./OperationTabs";
 import { operationsQuery } from "./queries";
+import { DeadlineLegend } from "./RepairDates";
 import { OPERATION_TITLE_KEYS } from "./sections";
 import type {
   BillingDocumentStatus,
@@ -83,7 +84,7 @@ export function OperationsPage({
   selectedOperationId,
   onSelectOperation,
 }: Readonly<{
-  type: BillingDocumentType;
+  type?: BillingDocumentType;
   clientId?: number;
   filters?: OperationFilterState;
   onFiltersChange?: (filters: OperationFilterState) => void;
@@ -115,7 +116,6 @@ export function OperationsPage({
 
   useEffect(() => {
     const search = searchInput.trim();
-    // Without a word of three characters, keep showing the previous results.
     if (search === filters.search || (search && !isClientSearchable(search))) {
       return;
     }
@@ -148,7 +148,7 @@ export function OperationsPage({
   const operations = operationsPage.data?.operations ?? [];
   const totalOperations = operationsPage.data?.total ?? 0;
   const loading = operationsPage.isFetching;
-  const { saving, create } = useCreateOperation(type, () => {
+  const { saving, create } = useCreateOperation(type ?? "repair", () => {
     setShowForm(false);
     setListPage(1);
   });
@@ -164,7 +164,7 @@ export function OperationsPage({
         />
       ),
   });
-  const title = t(OPERATION_TITLE_KEYS[type]);
+  const title = type ? t(OPERATION_TITLE_KEYS[type]) : t("clientOperationsAll");
   return (
     <OperationsPageShell clientId={clientId} labelledBy="operations-title">
       {!clientId && (
@@ -178,7 +178,7 @@ export function OperationsPage({
 
       {showForm && (
         <CreateOperationForm
-          type={type}
+          type={type ?? "repair"}
           saving={saving}
           onCancel={() => setShowForm(false)}
           onSubmit={create}
@@ -191,7 +191,7 @@ export function OperationsPage({
           selected={filters.tab}
           id={tabsId}
           panelId={panelId}
-          type={type}
+          type={type ?? "repair"}
           onSelect={(tab) =>
             changeFilters(tab, tab === "all" ? [] : [tab], filters.search)
           }
@@ -204,6 +204,7 @@ export function OperationsPage({
       >
         <Grid<BillingOperationListItemDTO>
           title={title}
+          legend={<DeadlineLegend />}
           headerContent={
             clientId ? undefined : (
               <ClientSearchInput
@@ -299,7 +300,7 @@ export function OperationsPage({
         <OperationDetailModal
           key={selectedOperationId}
           operationId={selectedOperationId}
-          title={title}
+          title={type ? title : undefined}
           language={i18n.language}
           onClose={() => onSelectOperation(null)}
         />

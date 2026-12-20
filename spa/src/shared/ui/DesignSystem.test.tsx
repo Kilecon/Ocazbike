@@ -64,6 +64,8 @@ describe("Figma component variants", () => {
 
     expect(markup).toContain('aria-label="Remove active filter"');
     expect(markup).toContain("Active");
+    expect(markup).not.toContain("bg-surface-muted");
+    expect(markup).not.toContain("hover:bg-surface");
   });
 
   it("associates an input error with its message and Figma error icon", () => {

@@ -44,42 +44,25 @@ function printDocumentHtml(html: string) {
     },
     { once: true },
   );
-  // Trusted, script-free template HTML (user data is escaped by the renderer).
+
   printFrame.srcdoc = html;
   document.body.append(printFrame);
 }
 
-function PrintableTemplatePreview({
+function TemplatePreview({
   previewHtml,
   title,
-  printLabel,
 }: Readonly<{
   previewHtml: string;
   title: string;
-  printLabel: string;
 }>) {
-  const printPreview = () => printDocumentHtml(previewHtml);
-
   return (
-    <>
-      <div className="flex justify-end border-b border-border px-5 py-3">
-        <Button
-          className="min-h-10 px-3 py-2"
-          onClick={printPreview}
-          type="button"
-          variant="outline"
-        >
-          <Printer aria-hidden="true" size="1rem" />
-          {printLabel}
-        </Button>
-      </div>
-      <iframe
-        className="block h-[44rem] w-full border-0 bg-white"
-        sandbox=""
-        srcDoc={previewHtml}
-        title={title}
-      />
-    </>
+    <iframe
+      className="block h-[44rem] w-full border-0 bg-white"
+      sandbox=""
+      srcDoc={previewHtml}
+      title={title}
+    />
   );
 }
 
@@ -146,9 +129,9 @@ export function SettingsPage() {
           kicker={t("adminSettings")}
           title={t("settingsTemplatesTitle")}
           intro={t("settingsTemplatesIntro")}
+          wideIntro
           actions={
             <Button
-              className="min-h-11 px-4 py-2"
               disabled={loadingStoreInformation || !storeInformation}
               onClick={() => setStoreInformationDialogOpen(true)}
               type="button"
@@ -197,21 +180,35 @@ export function SettingsPage() {
                 className="oz-card overflow-hidden"
                 key={`${selectedTemplate}-${audience}`}
               >
-                <div className="border-b border-border px-5 py-4">
-                  <h2
-                    className="oz-card-title m-0 text-foreground"
-                    id={titleId}
-                  >
-                    {selectedTemplateLabel} · {audienceLabel}
-                  </h2>
-                  <p className="mt-1 mb-0 text-sm text-muted">
-                    {t("settingsTemplatePreviewDescription")}
-                  </p>
+                <div className="flex items-center justify-between gap-4 border-b border-border px-5 py-4">
+                  <div className="min-w-0">
+                    <h2
+                      className="oz-card-title m-0 text-foreground"
+                      id={titleId}
+                    >
+                      {selectedTemplateLabel} · {audienceLabel}
+                    </h2>
+                    <p className="mt-1 mb-0 text-sm text-muted">
+                      {t("settingsTemplatePreviewDescription")}
+                    </p>
+                  </div>
+                  {previewHtmlByAudience && (
+                    <Button
+                      className="shrink-0"
+                      onClick={() =>
+                        printDocumentHtml(previewHtmlByAudience[audience])
+                      }
+                      type="button"
+                      variant="outline"
+                    >
+                      <Printer aria-hidden="true" size="1rem" />
+                      {t("settingsTemplatePrint")}
+                    </Button>
+                  )}
                 </div>
                 {previewHtmlByAudience ? (
-                  <PrintableTemplatePreview
+                  <TemplatePreview
                     previewHtml={previewHtmlByAudience[audience]}
-                    printLabel={t("settingsTemplatePrint")}
                     title={t("settingsTemplatePreviewTitle", {
                       template: `${selectedTemplateLabel} · ${audienceLabel}`,
                     })}

@@ -4,10 +4,13 @@ import { formatDateTime } from "@/shared/lib/date";
 import { Badge } from "@/shared/ui/Badge";
 import { Button } from "@/shared/ui/Button";
 import { FilterMenu, FilterMenuItem } from "@/shared/ui/FilterMenu";
-import { Grid } from "@/shared/ui/Grid";
+import { ColumnTitle, Grid } from "@/shared/ui/Grid";
 import { StatusBadge } from "@/shared/ui/StatusBadge";
 import { TruncatedCellText } from "@/shared/ui/TruncatedCellText";
-import { SupportNotificationCell } from "./SupportNotificationCell";
+import {
+  SupportNotificationCell,
+  SupportNotificationStatus,
+} from "./SupportNotificationCell";
 import type {
   SupportRequestDTO,
   SupportRequestStatus,
@@ -20,7 +23,6 @@ const requestStatuses: SupportRequestStatus[] = [
   "pending",
   "closed",
 ];
-const REQUEST_TEXT_LENGTHS = { description: 70 } as const;
 
 export function SupportGrid({
   requests,
@@ -151,7 +153,7 @@ export function SupportGrid({
         {
           key: "reference",
           title: t("supportReference"),
-          width: "14.5rem",
+          width: "12rem",
           filter: renderFilter("type"),
           render: (request) => (
             <Badge variant="secondary">{request.reference}</Badge>
@@ -159,30 +161,24 @@ export function SupportGrid({
         },
         {
           key: "title",
-          title: t("supportRequestTitle"),
-          // Keep 40% of the space left by the 44.5rem of fixed columns.
-          width: "max(6.3rem, calc(40cqw - 17.8rem))",
-          render: (request) => (
-            <TruncatedCellText
-              className="min-w-0 [&>span]:max-w-full [&>span:first-child]:line-clamp-2 [&>span:first-child]:[overflow-wrap:anywhere]"
-              text={request.title}
-              maxLength={38}
-              displayLength={35}
-              ellipsis="..."
-              tooltipLabel={t("supportShowFullText")}
+          width: "18rem",
+          title: (
+            <ColumnTitle
+              title={t("supportRequestTitle")}
+              subtitle={t("supportDescription")}
             />
           ),
-        },
-        {
-          key: "description",
-          title: t("supportDescription"),
           render: (request) => (
-            <TruncatedCellText
-              className="min-w-0 [&>span]:max-w-full [&>span:first-child]:line-clamp-2 [&>span:first-child]:[overflow-wrap:anywhere]"
-              text={request.description}
-              maxLength={REQUEST_TEXT_LENGTHS.description}
-              tooltipLabel={t("supportShowFullText")}
-            />
+            <div className="grid gap-1">
+              <TruncatedCellText
+                className="font-semibold"
+                text={request.title}
+              />
+              <TruncatedCellText
+                className="text-xs text-muted"
+                text={request.description}
+              />
+            </div>
           ),
         },
         {
@@ -197,7 +193,7 @@ export function SupportGrid({
           title: (
             <span className="block text-center">{t("supportCreatedAt")}</span>
           ),
-          width: "11.5rem",
+          width: "10.5rem",
           render: (request) => (
             <time
               className="block text-center whitespace-nowrap"
@@ -209,6 +205,12 @@ export function SupportGrid({
               )}
             </time>
           ),
+        },
+        {
+          key: "notificationStatus",
+          title: t("notificationDeliveryStatus"),
+          width: "10rem",
+          render: (request) => <SupportNotificationStatus request={request} />,
         },
         {
           key: "notification",

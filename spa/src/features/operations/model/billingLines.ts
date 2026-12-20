@@ -11,11 +11,39 @@ export interface OperationLineForm {
   discount?: string;
 }
 
-/** Same exact calculation as the API, which stores the line total it computes. */
+const PERCENT = 10_000n;
+
+function parseHundredths(value: string, signed: boolean): bigint | null {
+  const match = /^(-?)(\d+)(?:\.(\d{1,2}))?$/u.exec(value);
+  if (!match || (match[1] && !signed)) return null;
+  const [, sign, whole = "", fraction = ""] = match;
+  const magnitude = BigInt(whole + fraction.padEnd(2, "0"));
+  return sign ? -magnitude : magnitude;
+}
+
+function roundedDivision(numerator: bigint, denominator: bigint): bigint {
+  const negative = numerator < 0n;
+  const absolute = negative ? -numerator : numerator;
+  const rounded = (2n * absolute + denominator) / (2n * denominator);
+  return negative ? -rounded : rounded;
+}
+
+export function excludingTaxPrice(
+  includingTax: string,
+  vatRate: string,
+): string | null {
+  const price = parseHundredths(includingTax, true);
+  const rate = parseHundredths(vatRate, false);
+  if (price === null || rate === null) return null;
+  return formatCents(roundedDivision(price * PERCENT, PERCENT + rate));
+}
+
 export function amountForLine(
   line: Pick<OperationLineForm, "quantity" | "unitPrice" | "vatRate">,
 ): string {
-  const cents = lineTotalCents(line);
+  const unitPrice = excludingTaxPrice(line.unitPrice, line.vatRate);
+  if (unitPrice === null) return "";
+  const cents = lineTotalCents({ ...line, unitPrice });
   return cents === null ? "" : formatCents(cents);
 }
 
@@ -25,6 +53,8 @@ export function discountForLine(
 ): BillingLineInput | undefined {
   const amount = Number(line.discount);
   if (!Number.isFinite(amount) || amount <= 0) return undefined;
+  const unitPrice = excludingTaxPrice((-amount).toFixed(2), line.vatRate);
+  if (unitPrice === null) return undefined;
   const description = line.description
     .trim()
     .replace(/^\S+/, (word) =>
@@ -33,11 +63,12 @@ export function discountForLine(
   const discountLine = {
     description: `${prefix} ${description}`.trimEnd(),
     quantity: "1",
-    unitPrice: (-amount).toFixed(2),
+    unitPrice,
     vatRate: line.vatRate,
     discount: "0",
   };
-  return { ...discountLine, total: amountForLine(discountLine) };
+  const cents = lineTotalCents(discountLine);
+  return { ...discountLine, total: cents === null ? "" : formatCents(cents) };
 }
 
 export function formatAmount(value: string): string {
@@ -48,6 +79,12 @@ export function formatAmount(value: string): string {
         currency: "EUR",
       }).format(amount)
     : value;
+}
+
+export function listDescriptions(
+  lines: BillingOperationListItemDTO["lines"],
+): string {
+  return lines.map(({ description }) => `- ${description}`).join("\n");
 }
 
 export function summarizeLines(

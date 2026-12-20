@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { Inbox, Search } from "lucide-react";
 import { useTranslation } from "react-i18next";
 import { clientsQuery } from "@/features/clients/queries";
 import { isClientSearchable } from "@/features/clients/search";
@@ -7,7 +8,6 @@ import { useDebouncedValue } from "@/shared/lib/useDebouncedValue";
 import { Input } from "@/shared/ui/Input";
 import { useErrorToast } from "@/shared/ui/useErrorToast";
 
-/** Searches clients once a word of three characters is typed and lists five matches. */
 export function ClientPicker({
   search,
   selected,
@@ -35,7 +35,7 @@ export function ClientPicker({
     : [];
 
   return (
-    <>
+    <div className="relative min-w-0">
       <label htmlFor="operation-client">
         {t("client")}*
         <Input
@@ -45,18 +45,32 @@ export function ClientPicker({
           placeholder={t("clientSearchPlaceholder")}
           maxLength={50}
           autoComplete="off"
+          hint={t(selected ? "selectedClient" : "selectClientRequired")}
+          hintTone={selected ? "success" : "default"}
+          endAdornment={
+            <Search
+              className="pointer-events-none size-5 text-muted"
+              aria-hidden="true"
+            />
+          }
           required
         />
       </label>
+      {enabled && matches.isSuccess && clientResults.length === 0 && (
+        <output className="absolute inset-x-0 top-full z-30 mt-1 grid justify-items-center gap-2 rounded border border-border bg-surface px-3 py-4 text-center text-sm text-muted shadow-lg">
+          <Inbox className="size-6" aria-hidden="true" />
+          {t("clientSearchEmpty")}
+        </output>
+      )}
       {clientResults.length > 0 && !selected && (
         <div
-          className="grid max-h-52 overflow-auto rounded border border-border"
+          className="absolute inset-x-0 top-full z-30 mt-1 grid max-h-52 overflow-auto rounded border border-border shadow-lg"
           role="listbox"
           aria-label={t("clientSearchResults")}
         >
           {clientResults.map((client) => (
             <button
-              className="border-0 border-b border-border bg-surface px-3 py-2 text-left text-foreground hover:bg-surface-muted"
+              className="border-0 border-b border-border bg-surface px-3 py-2 text-left text-foreground hover:bg-surface-muted active:bg-surface-pressed"
               key={client.id}
               type="button"
               role="option"
@@ -68,11 +82,6 @@ export function ClientPicker({
           ))}
         </div>
       )}
-      {selected && (
-        <output className="m-0 block text-sm text-primary">
-          {t("selectedClient")}
-        </output>
-      )}
-    </>
+    </div>
   );
 }

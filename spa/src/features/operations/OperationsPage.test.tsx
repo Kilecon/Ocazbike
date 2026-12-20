@@ -98,28 +98,32 @@ const operation = createBillingOperation();
 function GridDateCell({
   type,
   item,
+  column,
 }: {
   type: BillingDocumentType;
   item: BillingOperationListItemDTO;
+  column: string;
 }) {
   const dateColumn = useOperationColumns({ type }).find(
-    (column) => column.key === "date",
+    (candidate) => candidate.key === column,
   );
   return <>{dateColumn?.render(item)}</>;
 }
 
 function renderDetail(value: BillingOperationDTO) {
   return renderTranslated(
-    <OperationDetail
-      operation={value}
-      loading={false}
-      saving={false}
-      title="Locations"
-      language="fr"
-      onBack={() => {}}
-      onAction={async () => {}}
-      onReload={async () => {}}
-    />,
+    <AdminToastProvider>
+      <OperationDetail
+        operation={value}
+        loading={false}
+        saving={false}
+        title="Locations"
+        language="fr"
+        onBack={() => {}}
+        onAction={async () => {}}
+        onReload={async () => {}}
+      />
+    </AdminToastProvider>,
   );
 }
 
@@ -128,20 +132,26 @@ describe("rental repair-style UI", () => {
     "uses the estimated end and actual closure separately in the %s grid",
     (type) => {
       const item = { ...operation, type, closedAt: null };
-      const open = renderTranslated(<GridDateCell type={type} item={item} />);
-      expect(open).toContain("À faire:");
-      expect(open).toContain("08/10/2026");
-      expect(open).not.toContain("Clôture:");
+      const end = renderTranslated(
+        <GridDateCell type={type} item={item} column="serviceEnd" />,
+      );
+      expect(end).toContain("08/10/2026");
+      expect(end).not.toContain("À faire:");
+      expect(
+        renderTranslated(
+          <GridDateCell type={type} item={item} column="closedAt" />,
+        ),
+      ).toContain("—");
 
       const closed = renderTranslated(
         <GridDateCell
           type={type}
           item={{ ...item, closedAt: Date.UTC(2026, 9, 31, 12) }}
+          column="closedAt"
         />,
       );
-      expect(closed).toContain("Clôture: 31/10/2026");
+      expect(closed).toContain("31/10/2026");
       expect(closed).not.toContain("08/10/2026");
-      expect(closed).not.toContain("À faire:");
     },
   );
   it.each(["repair", "sale", "purchase", "rental"] as const)(
@@ -189,8 +199,11 @@ describe("rental repair-style UI", () => {
 
   it("shows separate planned and actual dates, document tabs and completion after Close", () => {
     const html = renderDetail(operation);
-    expect(html).toContain("Création: 01/10/2026");
-    expect(html).toContain("Clôture: —");
+    expect(html).toContain('value="01/10/2026"');
+    expect(html).toContain(`>${fr.repairClosedDate}</label>`);
+    expect(html).toMatch(
+      /value=""[^>]*placeholder="—"|placeholder="—"[^>]*value=""/,
+    );
     expect(html).toContain("02/10/2026");
     expect(html).toContain("08/10/2026");
     expect(html).not.toContain("12:00");
@@ -252,8 +265,8 @@ describe("rental repair-style UI", () => {
     }
     expect(html).not.toContain(`<span>${fr.openQuote}</span>`);
     expect(html).not.toContain(`<span>${fr.openInvoice}</span>`);
-    expect(html.indexOf(fr.billingDocuments)).toBeLessThan(
-      html.indexOf(`>${fr.client}</h2>`),
+    expect(html.indexOf(`>${fr.client}</label>`)).toBeLessThan(
+      html.indexOf(`aria-label="${fr.billingDocuments}"`),
     );
   });
 
@@ -274,7 +287,7 @@ describe("rental repair-style UI", () => {
         },
       ],
     });
-    expect(html).toContain("Clôture: 31/10/2026");
+    expect(html).toContain('value="31/10/2026"');
     expect(html).toContain("02/10/2026");
     expect(html).toContain("08/10/2026");
     expect(html).toContain('href="/admin/rentals/42/documents/invoice"');
@@ -548,7 +561,7 @@ describe("operation workflows", () => {
 });
 
 describe("operation billing alignment", () => {
-  it("right-aligns numeric headers and values in the detail table", () => {
+  it("left-aligns the detail table like the billing editor and shows the total", () => {
     const html = renderTranslated(
       <OperationLinesTable
         lines={[
@@ -565,11 +578,12 @@ describe("operation billing alignment", () => {
         ]}
       />,
     );
-    expect(html.match(/scope="col" class="text-right"/g)).toHaveLength(4);
-    expect(html).toContain('class="text-right tabular-nums"');
+    expect(html).not.toContain("text-right");
+    expect(html).toContain("tabular-nums");
+    expect(html).toContain(`${fr.total} : `);
   });
 
-  it("right-aligns numeric inputs in the billing editor", () => {
+  it("left-aligns headers and numeric inputs in the billing editor", () => {
     const html = renderTranslated(
       <BillingLinesEditor
         rows={[
@@ -598,8 +612,7 @@ describe("operation billing alignment", () => {
         onAdd={() => {}}
       />,
     );
-    expect(
-      html.match(/text-right tabular-nums/g)?.length,
-    ).toBeGreaterThanOrEqual(5);
+    expect(html).not.toContain("text-right");
+    expect(html.match(/tabular-nums/g)?.length).toBeGreaterThanOrEqual(5);
   });
 });

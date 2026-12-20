@@ -204,7 +204,7 @@ export function AdminSidebar() {
           </p>
         </div>
         <button
-          className="grid size-9 shrink-0 place-items-center rounded text-[var(--oz-sidebar-text)] transition-colors hover:bg-[var(--oz-admin-sidebar-hover)] oz-focus-ring"
+          className="grid size-9 shrink-0 place-items-center rounded text-[var(--oz-sidebar-text)] transition-colors hover:bg-[var(--oz-sidebar-icon-hover)] active:bg-[var(--oz-sidebar-icon-pressed)] oz-focus-ring"
           type="button"
           aria-label={t("logout")}
           title={t("logout")}
@@ -301,7 +301,7 @@ export function OperationStatusCounts({
                         })
                       : unavailableStatusLabel
                   }
-                  className="flex min-h-9 items-center justify-between gap-3 rounded px-2 text-sm no-underline hover:bg-surface-muted aria-[current=page]:bg-surface-muted"
+                  className="flex min-h-9 items-center justify-between gap-3 rounded px-2 text-sm no-underline hover:bg-surface-muted active:bg-surface-pressed aria-[current=page]:bg-surface-muted"
                 >
                   <span>{t(`status_${status}`)}</span>
                   <Badge

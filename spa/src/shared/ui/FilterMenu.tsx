@@ -12,10 +12,10 @@ import {
 } from "react";
 import { createPortal } from "react-dom";
 import { cn } from "@/shared/lib/cn";
+import { IconTooltip } from "./IconTooltip";
 
 const MENU_WIDTH_REM = 11.875;
 
-/** Places the menu under its trigger while keeping it inside the viewport. */
 export function filterMenuPosition(
   bounds: { left: number; bottom: number },
   viewport: { width: number; height: number },
@@ -106,14 +106,12 @@ function useDismiss(
   }, [open, close, triggerRef, menuRef]);
 }
 
-/** Funnel button opening a floating menu, as used in grid column headers. */
 export function FilterMenu({
   label,
   menuLabel = label,
   active,
   children,
 }: Readonly<{
-  /** Accessible name of the trigger, describing the current filter. */
   label: string;
   menuLabel?: string;
   active: boolean;
@@ -128,25 +126,27 @@ export function FilterMenu({
 
   return (
     <div className="relative flex w-fit items-center gap-2" ref={triggerRef}>
-      <button
-        className={cn(
-          "relative grid size-8 place-items-center rounded-[0.3125rem] text-foreground transition-colors hover:bg-surface-muted oz-focus-ring",
-          open && "bg-surface-muted",
-        )}
-        type="button"
-        aria-label={label}
-        aria-expanded={open}
-        aria-haspopup="menu"
-        onClick={() => setOpen((value) => !value)}
-      >
-        <Funnel
-          className={cn("size-4", active && "fill-current")}
-          aria-hidden="true"
-        />
-        {active && (
-          <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary ring-2 ring-surface" />
-        )}
-      </button>
+      <IconTooltip label={label}>
+        <button
+          className={cn(
+            "relative grid size-8 place-items-center rounded-[0.3125rem] text-foreground transition-colors hover:bg-surface-muted active:bg-surface-pressed oz-focus-ring",
+            open && "bg-surface-muted",
+          )}
+          type="button"
+          aria-label={label}
+          aria-expanded={open}
+          aria-haspopup="menu"
+          onClick={() => setOpen((value) => !value)}
+        >
+          <Funnel
+            className={cn("size-4", active && "fill-current")}
+            aria-hidden="true"
+          />
+          {active && (
+            <span className="absolute top-0.5 right-0.5 size-2 rounded-full bg-primary ring-2 ring-surface" />
+          )}
+        </button>
+      </IconTooltip>
       {open &&
         position &&
         createPortal(
@@ -190,13 +190,12 @@ export function FilterMenuItem({
   children,
 }: Readonly<{
   checked: boolean;
-  /** Checkbox items toggle independently; radio items pick a single value. */
   multiple?: boolean;
   onSelect: () => void;
   children: ReactNode;
 }>) {
   const className =
-    "flex min-h-10 items-center gap-2 rounded px-2 text-left text-sm font-normal hover:bg-surface-muted";
+    "flex min-h-10 items-center gap-2 rounded px-2 text-left text-sm font-normal hover:bg-surface-muted active:bg-surface-pressed";
   const content = (
     <>
       {checked ? (

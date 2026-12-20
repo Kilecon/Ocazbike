@@ -5,6 +5,7 @@ import { ApiError } from "@/shared/api/http";
 import { useTheme } from "@/shared/theme/theme";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
+import { PasswordInput } from "@/shared/ui/PasswordInput";
 import { AuthCard } from "./AuthCard";
 import { login } from "./api";
 import { useRefreshSession } from "./session";
@@ -31,7 +32,6 @@ export function LoginPage({
     try {
       await login(email, password);
       const session = await refreshSession();
-      // The gate keeps this page mounted when the account cannot enter.
       if (session?.status === "anonymous" && session.error)
         setError(t(session.error));
     } catch (loginError) {
@@ -71,7 +71,7 @@ export function LoginPage({
         </button>
       }
     >
-      <form onSubmit={submit} className="mt-6 grid gap-4">
+      <form onSubmit={submit} className="mt-6 grid gap-5">
         <label className="oz-field" htmlFor="login-email">
           {t("email")}
           <Input
@@ -87,28 +87,30 @@ export function LoginPage({
             required
           />
         </label>
-        <label className="oz-field" htmlFor="login-password">
-          {t("password")}
-          <Input
-            id="login-password"
-            ref={passwordRef}
-            type="password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              setCredentialsError("");
-            }}
-            error={credentialsError}
-            autoComplete="current-password"
-            required
-          />
-        </label>
+        <PasswordInput
+          label={t("password")}
+          id="login-password"
+          ref={passwordRef}
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setCredentialsError("");
+          }}
+          error={credentialsError}
+          autoComplete="current-password"
+          required
+        />
         {error && (
           <p className="m-0 text-[0.9rem] text-destructive" role="alert">
             {error}
           </p>
         )}
-        <Button variant="default" disabled={submitting} type="submit">
+        <Button
+          className="justify-self-start"
+          variant="default"
+          disabled={submitting}
+          type="submit"
+        >
           {submitting ? t("loggingIn") : t("login")}
         </Button>
       </form>

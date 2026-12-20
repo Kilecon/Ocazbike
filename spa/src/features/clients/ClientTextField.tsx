@@ -1,3 +1,4 @@
+import { useTranslation } from "react-i18next";
 import { Input } from "@/shared/ui/Input";
 import { PhoneInput } from "@/shared/ui/PhoneInput";
 
@@ -6,6 +7,7 @@ interface ClientTextFieldProps {
   readonly label: string;
   readonly value: string;
   readonly required?: boolean;
+  readonly readOnly?: boolean;
   readonly type?: string;
   readonly multiline?: boolean;
   readonly className?: string;
@@ -16,11 +18,14 @@ interface ClientTextFieldProps {
   readonly onChange: (value: string) => void;
 }
 
+const EMPTY_PLACEHOLDER = "—";
+
 export function ClientTextField({
   id,
   label,
   value,
   required = false,
+  readOnly = false,
   type = "text",
   multiline = false,
   className,
@@ -30,16 +35,20 @@ export function ClientTextField({
   onBlur,
   onChange,
 }: ClientTextFieldProps) {
+  const { t } = useTranslation();
   const FieldInput = type === "tel" ? PhoneInput : Input;
+  const placeholder = readOnly ? EMPTY_PLACEHOLDER : t("enterText");
   return (
     <label className="oz-field" htmlFor={id}>
       {label}
       {multiline ? (
         <textarea
-          className="oz-input min-h-24 w-full px-3 py-2 font-normal text-foreground disabled:cursor-not-allowed disabled:opacity-70"
+          className="oz-input min-h-24 w-full px-2 py-2 font-normal"
           id={id}
           value={value}
           required={required}
+          readOnly={readOnly}
+          placeholder={placeholder}
           maxLength={maxLength}
           autoComplete={autoComplete}
           onChange={(event) => onChange(event.target.value)}
@@ -51,6 +60,8 @@ export function ClientTextField({
           type={type}
           value={value}
           required={required}
+          readOnly={readOnly}
+          placeholder={placeholder}
           pattern={pattern}
           maxLength={maxLength}
           autoComplete={autoComplete}

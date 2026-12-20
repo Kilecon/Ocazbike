@@ -1,9 +1,11 @@
-import { ChevronLeft, ChevronRight, X } from "lucide-react";
+import { ChevronLeft, ChevronRight, Inbox, X } from "lucide-react";
 import { type Key, type ReactNode, useEffect, useId, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "./Button";
+import { CardTitle } from "./CardTitle";
+import { type ActiveFilter, FilterTags } from "./FilterTags";
+import { IconTooltip } from "./IconTooltip";
 import { Input } from "./Input";
-import { Tag } from "./Tag";
 
 interface GridPagination {
   readonly page: number;
@@ -44,7 +46,7 @@ function GridPaginationFooter({
 
   return (
     <nav
-      className="flex flex-wrap items-center justify-between gap-3 border-t border-border p-3 max-[35rem]:flex-col max-[35rem]:items-stretch"
+      className="flex flex-wrap items-center justify-between gap-3 px-5 py-4 max-[35rem]:flex-col max-[35rem]:items-stretch"
       aria-label={t("gridPagination")}
     >
       <label
@@ -67,31 +69,47 @@ function GridPaginationFooter({
         />
       </label>
       <div className="flex items-center justify-center gap-2 max-[35rem]:self-center">
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={t("previousPage")}
-          disabled={page <= 1 || busy}
-          onClick={() => onPageChange(page - 1)}
-        >
-          <ChevronLeft size="1.125rem" aria-hidden="true" />
-        </Button>
+        <IconTooltip label={t("previousPage")}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t("previousPage")}
+            disabled={page <= 1 || busy}
+            onClick={() => onPageChange(page - 1)}
+          >
+            <ChevronLeft size="1.125rem" aria-hidden="true" />
+          </Button>
+        </IconTooltip>
         <span className="min-w-[4.5rem] text-center text-base text-muted">
           {t("catalogPage", { page })}
         </span>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          aria-label={t("nextPage")}
-          disabled={!hasNextPage || busy}
-          onClick={() => onPageChange(page + 1)}
-        >
-          <ChevronRight size="1.125rem" aria-hidden="true" />
-        </Button>
+        <IconTooltip label={t("nextPage")}>
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            aria-label={t("nextPage")}
+            disabled={!hasNextPage || busy}
+            onClick={() => onPageChange(page + 1)}
+          >
+            <ChevronRight size="1.125rem" aria-hidden="true" />
+          </Button>
+        </IconTooltip>
       </div>
     </nav>
+  );
+}
+
+export function ColumnTitle({
+  title,
+  subtitle,
+}: Readonly<{ title: ReactNode; subtitle: ReactNode }>) {
+  return (
+    <span className="grid gap-0.5">
+      <span>{title}</span>
+      <span className="text-xs">{subtitle}</span>
+    </span>
   );
 }
 
@@ -100,20 +118,15 @@ export interface GridColumn<T> {
   readonly title: ReactNode;
   readonly filter?: ReactNode;
   readonly width?: string;
+  readonly minWidth?: string;
   readonly render: (row: T) => ReactNode;
-}
-
-interface ActiveFilter {
-  readonly key: string;
-  readonly label: string;
-  readonly removeLabel: string;
-  readonly onRemove: () => void;
 }
 
 interface GridProps<T> {
   readonly title: string;
   readonly subtitle: string;
   readonly headerContent?: ReactNode;
+  readonly legend?: ReactNode;
   readonly actions?: readonly ReactNode[];
   readonly columns: readonly GridColumn<T>[];
   readonly activeFilters?: readonly ActiveFilter[];
@@ -134,6 +147,7 @@ export function Grid<T>({
   title,
   subtitle,
   headerContent,
+  legend,
   actions = [],
   columns,
   activeFilters = [],
@@ -150,71 +164,77 @@ export function Grid<T>({
   fixedColumnLayout = false,
 }: GridProps<T>) {
   return (
-    <section className="oz-card mx-auto overflow-hidden" aria-busy={busy}>
-      <header className="flex items-center gap-4 border-b border-border p-4 max-[35rem]:items-stretch max-[35rem]:flex-col">
-        <div className="min-w-0">
-          <h2 className="oz-card-title m-0 text-foreground">{title}</h2>
-          <p className="mt-1 mb-0 text-sm text-muted">{subtitle}</p>
-        </div>
-        {headerContent && <div className="min-w-0 flex-1">{headerContent}</div>}
+    <section
+      className="oz-card @container mx-auto overflow-hidden"
+      aria-busy={busy}
+    >
+      <header className="flex items-center gap-4 border-b border-border p-5 max-[35rem]:items-stretch max-[35rem]:flex-col">
+        <CardTitle title={title} subtitle={subtitle} />
         {actions.length > 0 && (
           <div className="ml-auto flex shrink-0 flex-wrap items-center gap-2 max-[35rem]:ml-0 max-[35rem]:w-full [&_[data-slot=button]]:max-[35rem]:w-full">
             {actions}
           </div>
         )}
       </header>
-      {(activeFilters.length > 0 || activeFiltersEmptyMessage) && (
-        <fieldset
-          className="m-0 flex min-w-0 items-center gap-4 border-0 border-b border-border px-4 py-4 max-[35rem]:flex-col max-[35rem]:items-stretch"
-          aria-label={activeFiltersLabel}
-        >
-          <div className="oz-filter-bar flex min-h-12 min-w-0 flex-1 items-center overflow-hidden rounded-[var(--oz-figma-tokens-sizes-radius-xs)] border border-control-border bg-surface">
-            <span className="shrink-0 px-4 text-base text-muted">
-              {activeFiltersLabel}
-            </span>
-            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 py-1">
-              {activeFilters.map((filter) => (
-                <Tag
-                  key={filter.key}
-                  label={filter.label}
-                  removeLabel={filter.removeLabel}
-                  onRemove={filter.onRemove}
-                />
-              ))}
-              {activeFilters.length === 0 && activeFiltersEmptyMessage && (
-                <span className="text-base text-muted">
-                  {activeFiltersEmptyMessage}
-                </span>
-              )}
+      {(headerContent ||
+        activeFilters.length > 0 ||
+        activeFiltersEmptyMessage) && (
+        <div className="flex min-w-0 flex-col gap-4 px-5 py-4 @[44rem]:flex-row @[44rem]:items-center">
+          {headerContent && (
+            <div className="min-w-0 @[44rem]:w-96 @[44rem]:shrink-0 [&_input]:h-12">
+              {headerContent}
             </div>
-            {activeFilters.length > 0 &&
-              onClearFilters &&
-              clearFiltersLabel && (
-                <button
-                  className="grid h-12 w-12 shrink-0 place-items-center border-l border-control-border text-foreground transition-colors hover:bg-surface-muted focus-visible:outline-2 focus-visible:outline-offset-[-0.125rem] focus-visible:outline-focus"
-                  type="button"
-                  aria-label={clearFiltersLabel}
-                  title={clearFiltersLabel}
-                  onClick={onClearFilters}
-                >
-                  <X className="size-5" aria-hidden="true" />
-                </button>
-              )}
-          </div>
-        </fieldset>
+          )}
+          {(activeFilters.length > 0 || activeFiltersEmptyMessage) && (
+            <fieldset
+              className="m-0 flex min-w-0 flex-1 items-center border-0 p-0"
+              aria-label={activeFiltersLabel}
+            >
+              <div className="oz-filter-bar flex h-12 min-w-0 flex-1 items-center rounded-[var(--oz-figma-tokens-sizes-radius-xs)] border border-control-border bg-surface">
+                <span className="shrink-0 whitespace-nowrap px-4 text-base text-muted">
+                  {activeFiltersLabel}
+                </span>
+                <div className="flex min-w-0 flex-1 items-center gap-2 py-1">
+                  {activeFilters.length > 0 && (
+                    <FilterTags filters={activeFilters} />
+                  )}
+                  {activeFilters.length === 0 && activeFiltersEmptyMessage && (
+                    <span className="truncate text-base text-muted">
+                      {activeFiltersEmptyMessage}
+                    </span>
+                  )}
+                </div>
+                {activeFilters.length > 0 &&
+                  onClearFilters &&
+                  clearFiltersLabel && (
+                    <IconTooltip label={clearFiltersLabel} className="shrink-0">
+                      <button
+                        className="grid h-12 w-12 place-items-center border-l border-control-border text-foreground transition-colors hover:bg-surface-muted active:bg-surface-pressed focus-visible:outline-2 focus-visible:outline-offset-[-0.125rem] focus-visible:outline-focus"
+                        type="button"
+                        aria-label={clearFiltersLabel}
+                        onClick={onClearFilters}
+                      >
+                        <X className="size-5" aria-hidden="true" />
+                      </button>
+                    </IconTooltip>
+                  )}
+              </div>
+            </fieldset>
+          )}
+        </div>
       )}
-      <section className="@container overflow-x-auto" aria-label={title}>
+      <section className="@container overflow-x-auto px-5" aria-label={title}>
         <table
-          className={`w-full min-w-[58rem] border-collapse text-left text-base leading-[1.3] text-foreground [&_td:first-child]:pl-4 [&_td:last-child]:pr-2 [&_th:first-child]:pl-4 [&_th:last-child]:pr-2 ${fixedColumnLayout ? "table-fixed" : ""}`}
+          className={`w-full min-w-[58rem] border-collapse text-left text-base leading-[1.3] text-foreground ${fixedColumnLayout ? "table-fixed" : ""}`}
         >
           <thead>
-            <tr className="border-b border-border text-muted">
+            <tr className="border-b-2 border-control-border text-muted">
               {columns.map((column) => (
                 <th
-                  className="p-3 font-medium last:w-[10rem] last:whitespace-nowrap"
+                  className="p-3 font-normal"
                   key={column.key}
                   scope="col"
-                  style={column.width ? { width: column.width } : undefined}
+                  style={{ width: column.width, minWidth: column.minWidth }}
                 >
                   {column.filter ? (
                     <div className="flex items-center gap-2">
@@ -232,7 +252,7 @@ export function Grid<T>({
             {rows.length > 0
               ? rows.map((row) => (
                   <tr
-                    className={`border-b border-border last:border-0 ${onRowClick ? "cursor-pointer hover:bg-surface-muted focus-within:bg-surface-muted" : ""}`}
+                    className={`border-b border-border ${onRowClick ? "cursor-pointer hover:bg-surface-muted active:bg-surface-pressed focus-within:bg-surface-muted" : ""}`}
                     key={getRowKey(row)}
                     onClick={(event) => {
                       if (
@@ -248,11 +268,12 @@ export function Grid<T>({
                   >
                     {columns.map((column) => (
                       <td
-                        className="p-3 last:w-[10rem] last:whitespace-nowrap"
+                        className="p-3"
                         key={column.key}
-                        style={
-                          column.width ? { width: column.width } : undefined
-                        }
+                        style={{
+                          width: column.width,
+                          minWidth: column.minWidth,
+                        }}
                       >
                         {column.render(row)}
                       </td>
@@ -261,17 +282,18 @@ export function Grid<T>({
                 ))
               : emptyMessage && (
                   <tr>
-                    <td
-                      className="p-6 text-center text-sm text-muted"
-                      colSpan={columns.length}
-                    >
-                      {emptyMessage}
+                    <td className="p-8" colSpan={columns.length}>
+                      <div className="grid justify-items-center gap-2 text-center text-sm text-muted">
+                        <Inbox className="size-8" aria-hidden="true" />
+                        {emptyMessage}
+                      </div>
                     </td>
                   </tr>
                 )}
           </tbody>
         </table>
       </section>
+      {legend && <div className="px-5 pt-3">{legend}</div>}
       <GridPaginationFooter {...pagination} busy={busy} />
     </section>
   );

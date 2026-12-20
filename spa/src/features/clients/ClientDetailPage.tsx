@@ -1,13 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { ArrowLeft, X } from "lucide-react";
-import { type SubmitEvent, useEffect, useRef, useState } from "react";
+import { type SubmitEvent, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { useCurrentUser } from "@/features/auth/CurrentUser";
 import { formatLocalDate } from "@/shared/lib/date";
 import { useAdminToast } from "@/shared/ui/AdminToast";
 import { Button } from "@/shared/ui/Button";
-import { Modal, ModalHeader } from "@/shared/ui/Modal";
+import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { PageShell } from "@/shared/ui/PageShell";
 import { useErrorToast } from "@/shared/ui/useErrorToast";
 import { createClient, updateClient } from "./api";
@@ -101,7 +101,7 @@ export function ClientDetailPage({
   const [form, setForm] = useState<ClientForm>(emptyForm);
   const [editing, setEditing] = useState(createMode);
   const [saving, setSaving] = useState(false);
-  const editDialogRef = useRef<HTMLDialogElement>(null);
+  const [confirmingType, setConfirmingType] = useState(false);
 
   useEffect(() => {
     if (client) setForm(formFromClient(client));
@@ -142,7 +142,6 @@ export function ClientDetailPage({
       void clientSaved(saved);
       setForm(formFromClient(saved));
       setEditing(false);
-      editDialogRef.current?.close();
       showToast("success", t("toastSuccess"), t("clientSaved"));
     } catch (saveError) {
       showErrorToast(saveError, t("clientSaveError"));
@@ -159,14 +158,26 @@ export function ClientDetailPage({
     }
     if (client) setForm(formFromClient(client));
     setEditing(false);
-    editDialogRef.current?.close();
   };
 
-  const openEditDialog = () => {
+  const startEdit = () => {
     if (client) setForm(formFromClient(client));
     setEditing(true);
   };
 
+  const confirmTypeSwitch = () => {
+    setForm((current) => ({
+      ...(client ? formFromClient(client) : current),
+      isProfessional: !current.isProfessional,
+    }));
+    setConfirmingType(false);
+    setEditing(true);
+  };
+
+  const requiredFieldsFilled =
+    form.firstname.trim() !== "" &&
+    form.lastname.trim() !== "" &&
+    (form.email.trim() !== "" || form.phonenumber.trim() !== "");
   const canEdit = currentUser?.role === "Admin";
   const pageTitle = createMode
     ? t("clientCreateTitle")
@@ -175,16 +186,14 @@ export function ClientDetailPage({
   const renderInformationContent = () => {
     if (loading) {
       return (
-        <output className="mx-auto block max-w-[77.5rem] text-sm text-muted">
+        <output className="mx-auto block text-sm text-muted">
           {t("loading")}
         </output>
       );
     }
     if (!createMode && !client) {
       return (
-        <p className="mx-auto max-w-[77.5rem] text-sm text-muted">
-          {t("clientLoadError")}
-        </p>
+        <p className="mx-auto text-sm text-muted">{t("clientLoadError")}</p>
       );
     }
     return (
@@ -192,11 +201,13 @@ export function ClientDetailPage({
         form={form}
         createdAt={client ? formatLocalDate(client.createdAtMs) : null}
         hasChanges={hasChanges}
+        complete={requiredFieldsFilled}
         showTypeSelector={createMode}
         canEdit={canEdit}
-        editing={createMode}
+        editing={createMode || editing}
         saving={saving}
-        onEdit={openEditDialog}
+        onEdit={startEdit}
+        onSwitchType={() => setConfirmingType(true)}
         onChange={updateForm}
         onCancel={cancelEdit}
         onSubmit={(event) => void submit(event)}
@@ -210,12 +221,12 @@ export function ClientDetailPage({
         className={
           createMode
             ? "flex items-center justify-between gap-4 p-5"
-            : "mx-auto mb-6 max-w-[77.5rem]"
+            : "mx-auto mb-6"
         }
       >
         {!createMode && (
           <Link
-            className="mb-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary no-underline hover:underline"
+            className="mb-4 inline-flex min-h-10 items-center gap-2 text-sm font-semibold text-primary-text no-underline hover:underline"
             to="/admin/clients"
           >
             <ArrowLeft size="1rem" aria-hidden="true" />
@@ -234,7 +245,7 @@ export function ClientDetailPage({
                   : pageTitle}
               </h1>
               {client?.isProfessional && (
-                <span className="rounded-full border border-primary/30 bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                <span className="rounded-full border border-primary/30 bg-mint px-2.5 py-1 text-xs font-semibold text-primary-text">
                   {t("professionalClient")}
                 </span>
               )}
@@ -268,33 +279,24 @@ export function ClientDetailPage({
       </header>
 
       {renderInformationContent()}
-      {!createMode && client && editing && (
-        <Modal
-          ref={editDialogRef}
-          aria-labelledby="client-edit-title"
-          onClose={() => setEditing(false)}
-        >
-          <ModalHeader
-            className="items-center p-5"
-            titleId="client-edit-title"
-            title={t("clientEditTitle")}
-            onClose={cancelEdit}
-            closeDisabled={saving}
-          />
-          <ClientInformationPanel
-            form={form}
-            createdAt={formatLocalDate(client.createdAtMs)}
-            hasChanges={hasChanges}
-            showTypeSelector
-            canEdit={canEdit}
-            editing
-            saving={saving}
-            onEdit={openEditDialog}
-            onChange={updateForm}
-            onCancel={cancelEdit}
-            onSubmit={(event) => void submit(event)}
-          />
-        </Modal>
+      {confirmingType && (
+        <ConfirmDialog
+          title={t(
+            form.isProfessional
+              ? "switchToIndividualTitle"
+              : "switchToProfessionalTitle",
+          )}
+          message={t(
+            form.isProfessional
+              ? "switchToIndividualMessage"
+              : "switchToProfessionalMessage",
+          )}
+          confirmLabel={t(
+            form.isProfessional ? "switchToIndividual" : "switchToProfessional",
+          )}
+          onCancel={() => setConfirmingType(false)}
+          onConfirm={confirmTypeSwitch}
+        />
       )}
       {!loading && client && <ClientOperations clientId={client.id} />}
     </>

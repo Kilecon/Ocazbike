@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next";
 import { ApiError } from "@/shared/api/http";
 import { useAdminToast } from "@/shared/ui/AdminToast";
 import { Button } from "@/shared/ui/Button";
-import { Input } from "@/shared/ui/Input";
+import { PasswordInput } from "@/shared/ui/PasswordInput";
 import { AuthCard } from "./AuthCard";
 import { changeInitialPassword } from "./api";
 
@@ -67,59 +67,54 @@ export function InitialPasswordChangePage({
       title={t("initialPasswordChangeTitle")}
       intro={t("initialPasswordChangeIntro")}
     >
-      <form onSubmit={submit} className="mt-6 grid gap-4">
-        <label htmlFor="current-password" className="oz-field">
-          {t("currentPassword")}
-          <Input
-            id="current-password"
-            ref={currentRef}
-            type="password"
-            value={currentPassword}
-            onChange={(event) => {
-              setCurrentPassword(event.target.value);
-              setCurrentError("");
-            }}
-            error={currentError}
-            autoComplete="current-password"
-            required
-          />
-        </label>
-        <label htmlFor="new-password" className="oz-field">
-          {t("newPassword")}
-          <Input
-            id="new-password"
-            ref={passwordRef}
-            type="password"
-            value={password}
-            onChange={(event) => {
-              setPassword(event.target.value);
-              setPasswordError("");
-              setConfirmationError("");
-            }}
-            error={passwordError}
-            autoComplete="new-password"
-            minLength={12}
-            required
-          />
-        </label>
-        <label htmlFor="confirm-password" className="oz-field">
-          {t("confirmPassword")}
-          <Input
-            id="confirm-password"
-            ref={confirmationRef}
-            type="password"
-            value={confirmation}
-            onChange={(event) => {
-              setConfirmation(event.target.value);
-              setConfirmationError("");
-            }}
-            error={confirmationError}
-            autoComplete="new-password"
-            minLength={12}
-            required
-          />
-        </label>
-        <Button type="submit" disabled={submitting}>
+      <form onSubmit={submit} className="mt-6 grid gap-5">
+        <PasswordInput
+          label={t("currentPassword")}
+          id="current-password"
+          ref={currentRef}
+          value={currentPassword}
+          onChange={(event) => {
+            setCurrentPassword(event.target.value);
+            setCurrentError("");
+          }}
+          error={currentError}
+          autoComplete="current-password"
+          required
+        />
+        <PasswordInput
+          label={t("newPassword")}
+          id="new-password"
+          ref={passwordRef}
+          value={password}
+          onChange={(event) => {
+            setPassword(event.target.value);
+            setPasswordError("");
+            setConfirmationError("");
+          }}
+          error={passwordError}
+          autoComplete="new-password"
+          minLength={12}
+          required
+        />
+        <PasswordInput
+          label={t("confirmPassword")}
+          id="confirm-password"
+          ref={confirmationRef}
+          value={confirmation}
+          onChange={(event) => {
+            setConfirmation(event.target.value);
+            setConfirmationError("");
+          }}
+          error={confirmationError}
+          autoComplete="new-password"
+          minLength={12}
+          required
+        />
+        <Button
+          className="justify-self-start"
+          type="submit"
+          disabled={submitting}
+        >
           {submitting ? t("savingPassword") : t("changePassword")}
         </Button>
       </form>

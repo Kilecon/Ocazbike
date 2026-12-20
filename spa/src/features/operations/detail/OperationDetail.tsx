@@ -18,6 +18,7 @@ import {
   hasZeroTotal,
   type OperationSuccessMessage,
 } from "../model/workflow";
+import { OPERATION_TITLE_KEYS } from "../sections";
 import type { BillingOperationDTO } from "../types";
 import { OperationActions } from "./OperationActions";
 import { OperationDocumentsList } from "./OperationDocumentsList";
@@ -43,7 +44,7 @@ export function OperationDetail({
   operation: BillingOperationDTO | null;
   loading: boolean;
   saving: boolean;
-  title: string;
+  title?: string;
   language: string;
   onBack: () => void;
   onAction: (
@@ -81,44 +82,39 @@ export function OperationDetail({
 
   return (
     <div className="flex max-h-[calc(100dvh-2.125rem)] min-h-0 flex-col">
-      <header className="flex shrink-0 items-start justify-between gap-4 border-b border-border p-5">
-        <div className="grid min-w-0 flex-1 gap-2">
-          <h2 className="oz-card-title m-0 break-words text-foreground">
-            {title} · {t("operationNumber", { id: operation.id })}
-          </h2>
-          <div className="flex items-center justify-between gap-4">
-            <p className="m-0 min-w-0 text-muted">
-              {operation.client.firstname} {operation.client.lastname} ·{" "}
-              {formatDate(operation.date)}
-            </p>
-            <StatusBadge status={operation.status} />
-          </div>
+      <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border p-5">
+        <h2 className="oz-card-title m-0 min-w-0 break-words text-foreground">
+          {title ?? t(OPERATION_TITLE_KEYS[operation.type])} ·{" "}
+          {t("operationNumber", { id: operation.id })}
+        </h2>
+        <div className="flex shrink-0 items-center gap-3">
+          <StatusBadge status={operation.status} />
+          <Button
+            type="button"
+            size="icon"
+            variant="ghost"
+            disabled={saving}
+            aria-label={t("modalClose")}
+            onClick={onBack}
+          >
+            <X size="1.25rem" aria-hidden="true" />
+          </Button>
         </div>
-        <Button
-          type="button"
-          size="icon"
-          variant="ghost"
-          disabled={saving}
-          aria-label={t("modalClose")}
-          onClick={onBack}
-        >
-          <X size="1.25rem" aria-hidden="true" />
-        </Button>
       </header>
 
-      <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto p-5">
+      <div className="flex min-h-0 flex-1 flex-col overflow-y-auto p-5">
+        <OperationSummary
+          operation={operation}
+          closedAt={closedAtOf(operation)}
+          formatDate={formatDate}
+        />
         {operation.snapshots.length > 0 && (
           <OperationDocumentsList
             operation={operation}
             formatDate={formatDate}
+            language={language}
           />
         )}
-        <OperationSummary
-          operation={operation}
-          closedAt={closedAtOf(operation)}
-          language={language}
-          formatDate={formatDate}
-        />
         <OperationLinesTable lines={operation.lines} />
         {payment === "due" && (
           <div className="shrink-0">

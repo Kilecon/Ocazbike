@@ -131,7 +131,11 @@
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-accent-hover: #c8c8c8;
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-accent-pressed: #afafaf;
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-soft: #e1f2e2;
+  --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-soft-hover: #c4e4c5;
+  --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-soft-pressed: #a6d7a7;
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active: #569657;
+  --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-hover: #407141;
+  --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-pressed: #2b4b2c;
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-disabled: #a6d7a7;
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-innactive: #7d7d7d;
   --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-innactive-disabled: #c8c8c8;
@@ -191,7 +195,13 @@
   );
   --oz-primary-dark: var(--oz-figma-tokens-colors-light-mode-text-text-success);
   --oz-primary-hover: var(
-    --oz-figma-tokens-colors-light-mode-surface-button-surface-button-primary-gradient-start-hover
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-hover
+  );
+  --oz-primary-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-pressed
+  );
+  --oz-primary-disabled: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-disabled
   );
   --oz-foreground: var(--oz-figma-tokens-colors-light-mode-text-text-default);
   --oz-muted: var(--oz-figma-tokens-colors-light-mode-text-text-disabled);
@@ -205,6 +215,21 @@
   --oz-warning-text: var(--oz-figma-tokens-colors-light-mode-text-text-warning);
   --oz-mint: var(
     --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-soft
+  );
+  --oz-mint-hover: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-soft-hover
+  );
+  --oz-mint-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-active-soft-pressed
+  );
+  --oz-cta-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-pressed
+  );
+  --oz-cta-inactive: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-innactive
+  );
+  --oz-cta-inactive-disabled: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-innactive-disabled
   );
   --oz-focus: var(--oz-figma-tokens-colors-light-mode-border-border-focus);
   --oz-destructive: var(--oz-figma-tokens-colors-light-mode-text-text-error);
@@ -244,11 +269,23 @@
   --oz-admin-sidebar-hover: var(
     --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-item-innactive-hover
   );
+  --oz-admin-sidebar-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-item-innactive-pressed
+  );
   --oz-admin-sidebar-active: var(
     --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-item-active
   );
   --oz-admin-sidebar-active-hover: var(
     --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-item-active-hover
+  );
+  --oz-admin-sidebar-active-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-item-active-pressed
+  );
+  --oz-sidebar-icon-hover: var(
+    --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-icon-button-hover
+  );
+  --oz-sidebar-icon-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-sidebar-surface-sidebar-icon-button-pressed
   );
   --oz-admin-sidebar-line: var(
     --oz-figma-tokens-colors-light-mode-border-border-sidebar
@@ -273,10 +310,13 @@
     --oz-figma-tokens-colors-light-mode-text-text-disabled
   );
   --oz-tag-surface: var(
-    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-hover
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-accent
   );
   --oz-tag-surface-hover: var(
-    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-pressed
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-accent-hover
+  );
+  --oz-tag-surface-pressed: var(
+    --oz-figma-tokens-colors-light-mode-surface-cta-surface-cta-default-accent-pressed
   );
   --oz-page-start: var(
     --oz-figma-tokens-colors-light-mode-surface-surface-background-start
@@ -389,6 +429,9 @@
   --oz-input-border-disabled: var(
     --oz-figma-tokens-colors-light-mode-border-input-border-input-disabled
   );
+  --oz-input-border-error: var(
+    --oz-figma-tokens-colors-light-mode-border-input-border-input-error
+  );
   --oz-input-surface-disabled: var(
     --oz-figma-tokens-colors-light-mode-surface-surface-disabled
   );
@@ -463,7 +506,11 @@ html[data-theme="dark"] {
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-accent-hover: #4b4b4b;
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-accent-pressed: #646464;
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-soft: #2b4b2c;
+  --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-soft-hover: #407141;
+  --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-soft-pressed: #569657;
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active: #6bbc6d;
+  --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-hover: #89c98a;
+  --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-pressed: #a6d7a7;
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-disabled: #407141;
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-innactive: #afafaf;
   --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-innactive-disabled: #646464;
@@ -523,7 +570,13 @@ html[data-theme="dark"] {
   );
   --oz-primary-dark: var(--oz-figma-tokens-colors-dark-mode-text-text-success);
   --oz-primary-hover: var(
-    --oz-figma-tokens-colors-dark-mode-surface-button-surface-button-primary-gradient-start-hover
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-hover
+  );
+  --oz-primary-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-pressed
+  );
+  --oz-primary-disabled: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-disabled
   );
   --oz-foreground: var(--oz-figma-tokens-colors-dark-mode-text-text-default);
   --oz-muted: var(--oz-figma-tokens-colors-dark-mode-text-text-disabled);
@@ -537,6 +590,21 @@ html[data-theme="dark"] {
   --oz-warning-text: var(--oz-figma-tokens-colors-dark-mode-text-text-warning);
   --oz-mint: var(
     --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-soft
+  );
+  --oz-mint-hover: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-soft-hover
+  );
+  --oz-mint-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-active-soft-pressed
+  );
+  --oz-cta-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-pressed
+  );
+  --oz-cta-inactive: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-innactive
+  );
+  --oz-cta-inactive-disabled: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-innactive-disabled
   );
   --oz-focus: var(--oz-figma-tokens-colors-dark-mode-border-border-focus);
   --oz-destructive: var(--oz-figma-tokens-colors-dark-mode-text-text-error);
@@ -576,11 +644,23 @@ html[data-theme="dark"] {
   --oz-admin-sidebar-hover: var(
     --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-item-innactive-hover
   );
+  --oz-admin-sidebar-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-item-innactive-pressed
+  );
   --oz-admin-sidebar-active: var(
     --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-item-active
   );
   --oz-admin-sidebar-active-hover: var(
     --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-item-active-hover
+  );
+  --oz-admin-sidebar-active-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-item-active-pressed
+  );
+  --oz-sidebar-icon-hover: var(
+    --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-icon-button-hover
+  );
+  --oz-sidebar-icon-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-sidebar-surface-sidebar-icon-button-pressed
   );
   --oz-admin-sidebar-line: var(
     --oz-figma-tokens-colors-dark-mode-border-border-sidebar
@@ -601,10 +681,13 @@ html[data-theme="dark"] {
   );
   --oz-theme-switch-icon: var(--oz-figma-primitives-colors-neutral-neutral-800);
   --oz-tag-surface: var(
-    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-hover
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-accent
   );
   --oz-tag-surface-hover: var(
-    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-pressed
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-accent-hover
+  );
+  --oz-tag-surface-pressed: var(
+    --oz-figma-tokens-colors-dark-mode-surface-cta-surface-cta-default-accent-pressed
   );
   --oz-page-start: var(
     --oz-figma-tokens-colors-dark-mode-surface-surface-background-start
@@ -716,6 +799,9 @@ html[data-theme="dark"] {
   );
   --oz-input-border-disabled: var(
     --oz-figma-tokens-colors-dark-mode-border-input-border-input-disabled
+  );
+  --oz-input-border-error: var(
+    --oz-figma-tokens-colors-dark-mode-border-input-border-input-error
   );
   --oz-input-surface-disabled: var(
     --oz-figma-tokens-colors-dark-mode-surface-surface-disabled

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { cn } from "@/shared/lib/cn";
 
 export function PageShell({
   labelledBy,
@@ -23,34 +24,36 @@ export function PageHeader({
   title,
   intro,
   actions,
+  wideIntro = false,
 }: Readonly<{
   titleId: string;
   kicker: ReactNode;
   title: ReactNode;
   intro: ReactNode;
   actions?: ReactNode;
+  /** Lets the intro run across the page instead of a readable column. */
+  wideIntro?: boolean;
 }>) {
   return (
-    <header
-      className={
-        actions
-          ? "mx-auto mb-6 flex flex-wrap items-start justify-between gap-4"
-          : "mx-auto mb-6"
-      }
-    >
-      <div>
-        <span className="text-[0.72rem] font-bold text-muted">{kicker}</span>
+    <header className="mx-auto mb-6">
+      <span className="text-[0.72rem] font-bold text-muted">{kicker}</span>
+      <div className="mt-1 flex flex-wrap items-center justify-between gap-4">
         <h1
-          className="mt-1 mb-0 font-[var(--font-display)] text-2xl leading-[1.2] font-bold text-foreground"
+          className="m-0 font-[var(--font-display)] text-2xl leading-[1.2] font-bold text-foreground"
           id={titleId}
         >
           {title}
         </h1>
-        <p className="mt-1 mb-0 max-w-[38.75rem] leading-6 text-muted">
-          {intro}
-        </p>
+        {actions}
       </div>
-      {actions}
+      <p
+        className={cn(
+          "mt-1 mb-0 leading-6 text-muted",
+          wideIntro ? "max-w-[62rem]" : "max-w-[38.75rem]",
+        )}
+      >
+        {intro}
+      </p>
     </header>
   );
 }

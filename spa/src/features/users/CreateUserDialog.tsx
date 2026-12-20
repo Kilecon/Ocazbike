@@ -2,7 +2,9 @@ import type { SubmitEvent } from "react";
 import { useTranslation } from "react-i18next";
 import { Button } from "@/shared/ui/Button";
 import { Input } from "@/shared/ui/Input";
-import { Modal, ModalHeader } from "@/shared/ui/Modal";
+import { Modal, ModalFooter, ModalHeader } from "@/shared/ui/Modal";
+import { PasswordInput } from "@/shared/ui/PasswordInput";
+import { Select } from "@/shared/ui/Select";
 import { Tooltip } from "@/shared/ui/Tooltip";
 
 interface UserForm {
@@ -12,6 +14,8 @@ interface UserForm {
   password: string;
   role: "Admin" | "Subadmin";
 }
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+$/;
 
 export function CreateUserDialog({
   open,
@@ -32,85 +36,90 @@ export function CreateUserDialog({
 
   if (!open) return null;
 
+  const complete =
+    form.firstname.trim() !== "" &&
+    form.lastname.trim() !== "" &&
+    EMAIL_PATTERN.test(form.email.trim()) &&
+    form.password.length >= 12;
+
   return (
     <Modal aria-labelledby="create-user-dialog-title" onClose={onClose}>
-      <form className="grid gap-3.5 p-5" onSubmit={onSubmit}>
+      <form onSubmit={onSubmit}>
         <ModalHeader
           titleId="create-user-dialog-title"
           title={t("usersCreate")}
           subtitle={t("createUserDialogSubtitle")}
           onClose={onClose}
+          bordered
         />
-        <Tooltip type="info" message={t("usersFirstLoginPasswordInfo")} />
-        <Tooltip type="warn" message={t("adminAccountDeletionWarning")} />
-        <div className="grid grid-cols-2 gap-3.5 max-[35rem]:grid-cols-1">
-          <label className="oz-field" htmlFor="user-firstname">
-            {t("usersFirstname")}*
+        <div className="grid gap-5 p-5">
+          <Tooltip type="warn" message={t("adminAccountDeletionWarning")} />
+          <div className="grid grid-cols-2 gap-5 max-[35rem]:grid-cols-1">
+            <label className="oz-field" htmlFor="user-firstname">
+              {t("usersFirstname")}*
+              <Input
+                id="user-firstname"
+                value={form.firstname}
+                onChange={(event) => onChange("firstname", event.target.value)}
+                maxLength={100}
+                pattern={String.raw`.*\S.*`}
+                required
+              />
+            </label>
+            <label className="oz-field" htmlFor="user-lastname">
+              {t("usersLastname")}*
+              <Input
+                id="user-lastname"
+                value={form.lastname}
+                onChange={(event) => onChange("lastname", event.target.value)}
+                maxLength={100}
+                pattern={String.raw`.*\S.*`}
+                required
+              />
+            </label>
+          </div>
+          <label className="oz-field" htmlFor="user-email">
+            {t("usersEmail")}*
             <Input
-              id="user-firstname"
-              value={form.firstname}
-              onChange={(event) => onChange("firstname", event.target.value)}
-              maxLength={100}
-              pattern={String.raw`.*\S.*`}
+              id="user-email"
+              type="email"
+              autoComplete="off"
+              value={form.email}
+              onChange={(event) => onChange("email", event.target.value)}
               required
             />
           </label>
-          <label className="oz-field" htmlFor="user-lastname">
-            {t("usersLastname")}*
-            <Input
-              id="user-lastname"
-              value={form.lastname}
-              onChange={(event) => onChange("lastname", event.target.value)}
-              maxLength={100}
-              pattern={String.raw`.*\S.*`}
-              required
-            />
-          </label>
-        </div>
-        <label className="oz-field" htmlFor="user-email">
-          {t("usersEmail")}*
-          <Input
-            id="user-email"
-            type="email"
-            autoComplete="off"
-            value={form.email}
-            onChange={(event) => onChange("email", event.target.value)}
-            required
-          />
-        </label>
-        <label className="oz-field" htmlFor="user-password">
-          {t("usersPassword")}*
-          <Input
+          <PasswordInput
+            label={`${t("usersPassword")}*`}
             id="user-password"
-            type="password"
             autoComplete="new-password"
             value={form.password}
             onChange={(event) => onChange("password", event.target.value)}
+            hint={t("usersFirstLoginPasswordInfo")}
             minLength={12}
             required
           />
-        </label>
-        <label className="oz-field" htmlFor="user-role">
-          {t("usersRole")}*
-          <select
-            id="user-role"
-            className="oz-input h-10 w-full px-3 text-foreground"
-            value={form.role}
-            onChange={(event) => onChange("role", event.target.value)}
-            required
-          >
-            <option value="Subadmin">{t("roleSubadmin")}</option>
-            <option value="Admin">{t("roleAdmin")}</option>
-          </select>
-        </label>
-        <div className="flex justify-end gap-2">
+          <label className="oz-field" htmlFor="user-role">
+            {t("usersRole")}*
+            <Select
+              id="user-role"
+              value={form.role}
+              onChange={(event) => onChange("role", event.target.value)}
+              required
+            >
+              <option value="Subadmin">{t("roleSubadmin")}</option>
+              <option value="Admin">{t("roleAdmin")}</option>
+            </Select>
+          </label>
+        </div>
+        <ModalFooter bordered>
           <Button type="button" variant="outline" onClick={onClose}>
             {t("cancel")}
           </Button>
-          <Button type="submit" disabled={saving}>
+          <Button type="submit" disabled={saving || !complete}>
             {t("usersCreate")}
           </Button>
-        </div>
+        </ModalFooter>
       </form>
     </Modal>
   );

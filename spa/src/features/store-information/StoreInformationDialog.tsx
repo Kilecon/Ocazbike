@@ -58,15 +58,16 @@ export function StoreInformationDialog({
       aria-labelledby="store-information-dialog-title"
       onClose={onClose}
     >
-      <form className="grid gap-3.5 p-5" onSubmit={submit}>
+      <form onSubmit={submit}>
         <ModalHeader
           titleId="store-information-dialog-title"
           title={t("settingsStoreInformationTitle")}
           subtitle={t("settingsStoreInformationDescription")}
           onClose={onClose}
           closeDisabled={saving}
+          bordered
         />
-        <div className="grid grid-cols-2 gap-3.5 max-[35rem]:grid-cols-1">
+        <div className="grid grid-cols-2 gap-5 p-5 max-[35rem]:grid-cols-1">
           {fieldDefinitions.map(([field, label, maxLength]) => {
             const isPhone = field === "phone" || field === "secondaryPhone";
             const FieldInput = isPhone ? PhoneInput : Input;
@@ -124,7 +125,7 @@ export function StoreInformationDialog({
             );
           })}
         </div>
-        <div className="mt-1 flex justify-end gap-2">
+        <div className="flex justify-end gap-2 border-t border-border p-5">
           <Button
             type="button"
             variant="outline"

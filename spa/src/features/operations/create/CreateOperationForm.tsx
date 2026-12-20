@@ -4,8 +4,9 @@ import { useTranslation } from "react-i18next";
 import type { ClientListItemDTO } from "@/features/clients/types";
 import { useAdminToast } from "@/shared/ui/AdminToast";
 import { Button } from "@/shared/ui/Button";
+import { CardTitle } from "@/shared/ui/CardTitle";
 import { DateInput, DatePicker } from "@/shared/ui/DateInput";
-import { Modal } from "@/shared/ui/Modal";
+import { Modal, ModalFooter } from "@/shared/ui/Modal";
 import type { BillingLineInput, BillingOperationInput } from "../api";
 import { EmailToggle } from "../EmailToggle";
 import { OPERATION_TITLE_KEYS } from "../sections";
@@ -160,6 +161,19 @@ export function CreateOperationForm({
     stepLabel,
   } = getFormPresentation(step, saving, type);
 
+  const detailsFilled =
+    selectedClient !== null &&
+    date !== "" &&
+    (!requiresServicePeriod || (serviceStartAt !== "" && serviceEndAt !== ""));
+  const billingFilled = billingLines.rows.every(
+    ({ line }) =>
+      line.description.trim() !== "" &&
+      Number(line.quantity) >= 1 &&
+      line.unitPrice.trim() !== "" &&
+      line.vatRate.trim() !== "",
+  );
+  const requiredFieldsFilled =
+    detailsFilled && (step === "details" || billingFilled);
   const submit = async (event: SubmitEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (saving || !event.currentTarget.reportValidity()) return;
@@ -212,18 +226,20 @@ export function CreateOperationForm({
     >
       <form className={formClass} onSubmit={(event) => void submit(event)}>
         <header className="flex shrink-0 items-center justify-between gap-4 border-b border-border p-5">
-          <h2
-            ref={headingRef}
+          <CardTitle
+            headingRef={headingRef}
             tabIndex={-1}
-            className="oz-card-title m-0 min-w-0 break-words text-foreground"
             id="create-operation-dialog-title"
-          >
-            {t("newOperation")} {t(OPERATION_TITLE_KEYS[type])}
-            <span className="sr-only">
-              {" "}
-              — {t("operationCreationStep", { step: stepNumber })}
-            </span>
-          </h2>
+            title={
+              <>
+                {t("newOperation")} {t(OPERATION_TITLE_KEYS[type])}
+                <span className="sr-only">
+                  {" "}
+                  — {t("operationCreationStep", { step: stepNumber })}
+                </span>
+              </>
+            }
+          />
           <Button
             type="button"
             size="icon"
@@ -257,7 +273,7 @@ export function CreateOperationForm({
                   }}
                 />
               </section>
-              <div className="grid content-start gap-5 p-5 [&_label]:grid [&_label]:gap-1 [&_label]:text-xs [&_label]:font-medium">
+              <div className="grid content-start gap-5 p-5 [&_label]:grid [&_label]:gap-1 [&_label]:text-left [&_label]:text-xs [&_label]:font-medium">
                 <ClientPicker
                   search={clientSearch}
                   selected={selectedClient}
@@ -323,7 +339,7 @@ export function CreateOperationForm({
                 onRemove={billingLines.removeLine}
                 onAdd={billingLines.addLine}
               />
-              <div className="grid shrink-0 gap-4">
+              <div className="flex flex-wrap items-start gap-8">
                 <label
                   className="flex items-center gap-4 text-base font-normal text-foreground"
                   htmlFor="operation-create-quote"
@@ -355,14 +371,15 @@ export function CreateOperationForm({
                 )}
               </div>
               <label
-                className="grid shrink-0 gap-1 text-xs font-medium"
+                className="grid shrink-0 gap-1 text-left text-xs font-medium"
                 htmlFor="operation-comment"
               >
                 {t("comment")}
                 <textarea
                   id="operation-comment"
                   rows={2}
-                  className="oz-input max-h-32 min-h-20 w-full resize-y px-3 py-2 font-normal text-foreground disabled:cursor-not-allowed disabled:opacity-70"
+                  placeholder={t("enterText")}
+                  className="oz-input max-h-32 min-h-20 w-full resize-y px-2 py-2 text-left font-normal disabled:cursor-not-allowed"
                   value={comment}
                   onChange={(event) => setComment(event.target.value)}
                 />
@@ -370,7 +387,7 @@ export function CreateOperationForm({
             </div>
           </fieldset>
         )}
-        <footer className="flex shrink-0 justify-end gap-5 border-t border-border p-5 max-[35rem]:flex-col max-[35rem]:[&>button]:whitespace-normal">
+        <ModalFooter className="shrink-0 border-t border-border p-5">
           <Button
             type="button"
             variant="outline"
@@ -390,14 +407,14 @@ export function CreateOperationForm({
             type="submit"
             disabled={
               saving ||
-              !selectedClient ||
+              !requiredFieldsFilled ||
               (step === "details" && Boolean(servicePeriodError)) ||
               (step === "billing" && total < 0)
             }
           >
             {t(submitLabel)}
           </Button>
-        </footer>
+        </ModalFooter>
       </form>
     </Modal>
   );

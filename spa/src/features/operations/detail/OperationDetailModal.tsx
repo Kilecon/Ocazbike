@@ -19,7 +19,7 @@ export function OperationDetailModal({
   onClose,
 }: Readonly<{
   operationId: number;
-  title: string;
+  title?: string;
   language: string;
   onClose: () => void;
 }>) {

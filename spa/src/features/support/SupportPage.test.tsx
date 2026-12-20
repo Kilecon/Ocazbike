@@ -107,19 +107,19 @@ describe("support page", () => {
           <SupportPage />
         </AdminToastProvider>,
       );
-      expect(element("tbody tr td:last-child").textContent).toContain(
+      expect(element("tbody tr td:nth-last-child(2)").textContent).toContain(
         previousSentAt
           ? fr.emailSentOn.replace("{{date}}", "22/11/2026")
           : fr.emailNotSent,
       );
       await click(button(fr.supportNotificationResend));
       expect(calls).toContain("POST /support/1/notification");
-      expect(element("tbody tr td:last-child").textContent).toContain(
+      expect(element("tbody tr td:nth-last-child(2)").textContent).toContain(
         fr.emailSentOn.replace("{{date}}", "24/11/2026"),
       );
-      expect(element("tbody tr td:last-child").textContent).not.toContain(
-        fr.emailNotSent,
-      );
+      expect(
+        element("tbody tr td:nth-last-child(2)").textContent,
+      ).not.toContain(fr.emailNotSent);
     },
   );
 
