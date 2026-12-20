@@ -49,6 +49,7 @@ export function BillingLinesEditor({
       <section
         className="min-h-0 overflow-auto overscroll-contain"
         aria-label={t("billingLines")}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard users must focus the scrollable region
         tabIndex={0}
       >
         <table className="w-full min-w-[68rem] table-fixed border-collapse text-left [&_td]:px-1.5 [&_td]:py-1.5 [&_td]:align-top [&_td:first-child]:pl-0 [&_td:last-child]:pr-0 [&_tr:first-child_td]:pt-4 [&_tr:last-child_td]:pb-4 [&_th]:px-1.5 [&_th]:text-left [&_th]:text-xs [&_th]:font-medium [&_th:first-child]:pl-0 [&_th:last-child]:pr-0">

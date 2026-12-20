@@ -31,6 +31,7 @@ export function IconTooltip({
   const hide = () => setAnchor(null);
 
   return (
+    // biome-ignore lint/a11y/noStaticElementInteractions: the wrapper only tracks hover/focus of its children to show a tooltip
     <span
       className={cn("inline-flex", className)}
       {...(standalone && { role: "img", "aria-label": label, tabIndex: 0 })}

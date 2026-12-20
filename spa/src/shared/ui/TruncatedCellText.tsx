@@ -28,6 +28,7 @@ export function TruncatedCellText({
           "line-clamp-2 min-w-0 [overflow-wrap:anywhere]",
           className,
         )}
+        // biome-ignore lint/a11y/noNoninteractiveTabindex: keyboard focus reveals the full text tooltip
         tabIndex={0}
       >
         {displaySource}
