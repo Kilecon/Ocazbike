@@ -62,6 +62,7 @@ docker compose -p "$project" --env-file "$ROOT/da/.env" \
   jq --arg directory "$temporary" --arg project "$project" '
     .secrets |= with_entries(.value.file = ($directory + "/" + .key)) |
     .networks.proxying = {internal: true} |
+    .networks |= with_entries(.value.internal = true) |
     .services |= with_entries(
       .value.logging = {driver: "local"} |
       .value.restart = "no" |
@@ -85,6 +86,7 @@ jq -e --arg prefix "${project}_" '
   all(startswith($prefix))
 ' "$temporary/compose.json" >/dev/null
 jq -e '
+  ([.networks[].internal] | all) and
   (.services.api.networks | has("mailpit")) and
   (.services.spa.networks | has("observability") | not) and
   (.services.openobserve.networks | has("proxying") | not) and

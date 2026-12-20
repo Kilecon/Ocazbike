@@ -4,7 +4,7 @@ import {
 } from "@ocazbike/billing-documents";
 import { formatPhoneNumber } from "../../../kernel/phoneNumber";
 
-export { EMPTY_STORE_INFORMATION };
+export { EMPTY_STORE_INFORMATION } from "@ocazbike/billing-documents";
 export type StoreInformation = DocumentIssuer;
 
 export function normalizeStoreInformation(
