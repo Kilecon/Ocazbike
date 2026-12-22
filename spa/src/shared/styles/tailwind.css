@@ -610,6 +610,7 @@
 }
 
 .oz-quote-switch {
+  margin: 0;
   width: 3rem;
   height: 1.625rem;
   flex-shrink: 0;

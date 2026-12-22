@@ -1,8 +1,10 @@
 import { useTranslation } from "react-i18next";
+import { cn } from "@/shared/lib/cn";
 
 export function EmailToggle({
   id,
   label,
+  labelClassName,
   checked,
   disabled,
   missingEmail,
@@ -11,6 +13,7 @@ export function EmailToggle({
 }: Readonly<{
   id: string;
   label: string;
+  labelClassName?: string;
   checked: boolean;
   disabled: boolean;
   missingEmail: boolean;
@@ -22,11 +25,12 @@ export function EmailToggle({
   return (
     <div className="relative grid gap-1">
       <label
-        className={
+        className={cn(
           variant === "switch"
             ? "flex items-center gap-4 text-base font-normal text-foreground"
-            : "flex items-center gap-2 text-sm font-semibold text-foreground"
-        }
+            : "flex items-center gap-2 text-sm font-semibold text-foreground",
+          labelClassName,
+        )}
         htmlFor={id}
       >
         <input
