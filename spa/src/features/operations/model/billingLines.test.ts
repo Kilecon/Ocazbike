@@ -17,7 +17,10 @@ const line = {
 
 describe("billing line calculations", () => {
   it("computes the amount including VAT, or nothing for invalid input", () => {
-    expect(amountForLine(line)).toBe("63.30");
+    expect(amountForLine(line)).toBe("66.78");
+    expect(
+      amountForLine({ quantity: "2", unitPrice: "50", vatRate: "20" }),
+    ).toBe("120.00");
     expect(amountForLine({ ...line, unitPrice: "abc" })).toBe("");
     // 1.5 × 0.67 = 1.005: rounded like the API, not down by floating point.
     expect(
@@ -25,7 +28,7 @@ describe("billing line calculations", () => {
     ).toBe("1.01");
   });
 
-  it("converts a price including VAT into the price excluding VAT stored by the API", () => {
+  it("converts a discount including VAT into the price excluding VAT stored by the API", () => {
     expect(excludingTaxPrice("60", "20")).toBe("50.00");
     expect(excludingTaxPrice("9.99", "20")).toBe("8.33");
     expect(excludingTaxPrice("-12", "20")).toBe("-10.00");

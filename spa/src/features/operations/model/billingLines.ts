@@ -38,12 +38,15 @@ export function excludingTaxPrice(
   return formatCents(roundedDivision(price * PERCENT, PERCENT + rate));
 }
 
+export function normalizeUnitPrice(unitPrice: string): string {
+  const price = parseHundredths(unitPrice, true);
+  return price === null ? unitPrice : formatCents(price);
+}
+
 export function amountForLine(
   line: Pick<OperationLineForm, "quantity" | "unitPrice" | "vatRate">,
 ): string {
-  const unitPrice = excludingTaxPrice(line.unitPrice, line.vatRate);
-  if (unitPrice === null) return "";
-  const cents = lineTotalCents({ ...line, unitPrice });
+  const cents = lineTotalCents(line);
   return cents === null ? "" : formatCents(cents);
 }
 

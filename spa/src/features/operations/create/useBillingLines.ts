@@ -4,7 +4,7 @@ import type { BillingLineInput } from "../api";
 import {
   amountForLine,
   discountForLine,
-  excludingTaxPrice,
+  normalizeUnitPrice,
   type OperationLineForm,
 } from "../model/billingLines";
 
@@ -31,8 +31,7 @@ export function useBillingLines() {
         billingLine: {
           description: line.description,
           quantity: line.quantity,
-          unitPrice:
-            excludingTaxPrice(line.unitPrice, line.vatRate) ?? line.unitPrice,
+          unitPrice: normalizeUnitPrice(line.unitPrice),
           vatRate: line.vatRate,
           discount: "0",
           total: amountForLine(line),

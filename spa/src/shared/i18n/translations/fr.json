@@ -245,7 +245,7 @@
   "date": "Date",
   "status": "Statut",
   "unitPrice": "Prix HT (€)",
-  "unitPriceIncludingTax": "Prix TTC (€)",
+  "unitPriceExcludingTax": "Prix unitaire HT (€)",
   "lineDiscountAmountIncludingTax": "Remise TTC (€)",
   "vatRate": "TVA (%)",
   "total": "Total TTC",

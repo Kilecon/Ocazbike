@@ -62,7 +62,7 @@ export function BillingLinesEditor({
             <tr>
               <th scope="col">{t("description")}*</th>
               <th scope="col">{t("quantity")}*</th>
-              <th scope="col">{t("unitPriceIncludingTax")}*</th>
+              <th scope="col">{t("unitPriceExcludingTax")}*</th>
               <th scope="col">{t("vatRate")}*</th>
               <th scope="col">{t("lineDiscountAmountIncludingTax")}</th>
               <th scope="col">{t("lineTotalAmount")}</th>
@@ -157,7 +157,7 @@ export function BillingLinesEditor({
                   <Input
                     {...noStepperInputProps}
                     id={`operation-line-price-${line.id}`}
-                    aria-label={t("unitPriceIncludingTax")}
+                    aria-label={t("unitPriceExcludingTax")}
                     placeholder="0.00"
                     type="number"
                     min="0"
@@ -250,7 +250,7 @@ export function BillingLinesEditor({
                     [
                       ["description", t("description")],
                       ["quantity", t("quantity")],
-                      ["unitPrice", t("unitPriceIncludingTax")],
+                      ["unitPrice", t("unitPriceExcludingTax")],
                       ["vatRate", t("vatRate")],
                     ] as const
                   ).map(([field, label]) => (

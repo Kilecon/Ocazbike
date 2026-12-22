@@ -19,7 +19,7 @@ import {
   type OperationSuccessMessage,
 } from "../model/workflow";
 import { OPERATION_TITLE_KEYS } from "../sections";
-import type { BillingOperationDTO } from "../types";
+import type { BillingOperationDTO, BillingPaymentMethod } from "../types";
 import { OperationActions } from "./OperationActions";
 import { OperationDocumentsList } from "./OperationDocumentsList";
 import { OperationLinesTable } from "./OperationLinesTable";
@@ -30,6 +30,13 @@ const transitionRequests = {
   reject: rejectQuote,
   complete: completeOperation,
 } as const;
+
+const paymentOptions = [
+  ["card", "payment_card"],
+  ["cheque", "payment_cheque"],
+  ["bank_transfer", "payment_bank_transfer"],
+  ["cash", "payment_cash"],
+] as const satisfies ReadonlyArray<readonly [BillingPaymentMethod, string]>;
 
 export function OperationDetail({
   operation,
@@ -55,6 +62,8 @@ export function OperationDetail({
 }>) {
   const { t } = useTranslation();
   const [sendInvoiceEmail, setSendInvoiceEmail] = useState(true);
+  const [paymentMethod, setPaymentMethod] =
+    useState<BillingPaymentMethod>("card");
 
   if (loading) {
     return (
@@ -117,16 +126,40 @@ export function OperationDetail({
         )}
         <OperationLinesTable lines={operation.lines} />
         {payment === "due" && (
-          <div className="shrink-0">
+          <div className="mt-4 shrink-0 space-y-3">
             <EmailToggle
               id="operation-send-invoice-email"
               variant="switch"
               label={t("sendInvoiceEmail")}
+              labelClassName="gap-3 text-sm"
               checked={sendInvoiceEmail && clientEmail !== ""}
               disabled={saving}
               missingEmail={!clientEmail}
               onChange={setSendInvoiceEmail}
             />
+            <fieldset className="m-0 min-w-0 border-0 p-0 text-sm text-foreground">
+              <legend className="p-0 text-xs font-medium text-muted">
+                {t("paymentMethod")}
+              </legend>
+              <div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+                {paymentOptions.map(([value, label]) => (
+                  <label
+                    key={value}
+                    className="flex cursor-pointer items-center gap-1.5 whitespace-nowrap"
+                  >
+                    <input
+                      className="size-4 accent-primary"
+                      type="radio"
+                      name="operation-payment-method"
+                      value={value}
+                      checked={paymentMethod === value}
+                      onChange={() => setPaymentMethod(value)}
+                    />
+                    {t(label)}
+                  </label>
+                ))}
+              </div>
+            </fieldset>
           </div>
         )}
       </div>
@@ -136,12 +169,12 @@ export function OperationDetail({
         payment={payment}
         transitions={availableTransitions(operation)}
         onClose={onBack}
-        onPay={(method) =>
+        onPay={() =>
           void onAction(
             () =>
               payOperation(
                 operation.id,
-                method,
+                paymentMethod,
                 sendInvoiceEmail && clientEmail !== "",
               ),
             "operationPaid",

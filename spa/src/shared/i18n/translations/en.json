@@ -245,7 +245,7 @@
   "date": "Date",
   "status": "Status",
   "unitPrice": "Price before tax (€)",
-  "unitPriceIncludingTax": "Price incl. tax (€)",
+  "unitPriceExcludingTax": "Unit price excl. tax (€)",
   "lineDiscountAmountIncludingTax": "Discount incl. tax (€)",
   "vatRate": "VAT (%)",
   "total": "Total incl. tax",
