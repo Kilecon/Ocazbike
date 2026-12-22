@@ -2,12 +2,7 @@ import { afterEach, describe, expect, it, spyOn } from "bun:test";
 import { CreateOperationForm } from "@/features/operations/create/CreateOperationForm";
 import { OperationDetail } from "@/features/operations/detail/OperationDetail";
 import fr from "@/shared/i18n/translations/fr.json";
-import {
-  createDom,
-  domQueries,
-  setValue,
-  type TestDom,
-} from "@/shared/test/dom";
+import { createDom, domQueries, type TestDom } from "@/shared/test/dom";
 import { json } from "@/shared/test/mockFetch";
 import {
   renderTranslated,
@@ -315,8 +310,13 @@ describe("invoice email on payment", () => {
     expect(html.indexOf('id="operation-send-invoice-email"')).toBeLessThan(
       html.indexOf("<footer"),
     );
-    expect(html.match(/<footer[\s\S]*?<\/footer>/)?.[0]).not.toContain(
-      'id="operation-send-invoice-email"',
+    const emailSwitchIndex = html.indexOf('id="operation-send-invoice-email"');
+    const paymentMethodIndex = html.indexOf('name="operation-payment-method"');
+    const footerIndex = html.indexOf("<footer");
+    expect(emailSwitchIndex).toBeLessThan(paymentMethodIndex);
+    expect(paymentMethodIndex).toBeLessThan(footerIndex);
+    expect(html.slice(footerIndex)).not.toContain(
+      'name="operation-payment-method"',
     );
   });
 
@@ -459,7 +459,9 @@ describe("operation workflows", () => {
     expect(dom.container.textContent).toContain(fr.quoteAccepted);
     await click(button(fr.completeOperation));
     expect(calls[1]?.path).toBe("/operations/42/complete");
-    await setValue(element("dialog select"), "cash");
+    await click(
+      element('input[name="operation-payment-method"][value="cash"]'),
+    );
     expect(
       (element("#operation-send-invoice-email") as HTMLInputElement).checked,
     ).toBe(true);

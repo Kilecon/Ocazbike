@@ -225,7 +225,7 @@ describe("CreateOperationForm", () => {
       expect(submitted).toHaveLength(0);
       await setValue(element("#operation-line-description-1"), "Révision");
       await setValue(element("#operation-line-quantity-1"), "2");
-      await setValue(element("#operation-line-price-1"), "60");
+      await setValue(element("#operation-line-price-1"), "50");
       await setValue(element("#operation-line-discount-amount-1"), "121");
       await submit();
       expect(submitted).toHaveLength(0);
@@ -233,6 +233,9 @@ describe("CreateOperationForm", () => {
       expect(
         (element("#operation-line-total-1") as HTMLInputElement).value,
       ).toBe("120.00");
+      expect(
+        (element("#operation-line-total-1") as HTMLInputElement).readOnly,
+      ).toBe(true);
       expect(
         (element("#operation-line-discount-description-1") as HTMLInputElement)
           .value,
@@ -328,7 +331,7 @@ describe("CreateOperationForm", () => {
     const increase = element(`button[aria-label="${fr.increaseQuantity}"]`);
     expect(decrease.hasAttribute("disabled")).toBe(true);
     await setValue(element("#operation-line-description-1"), "Pneu");
-    await setValue(element("#operation-line-price-1"), "24");
+    await setValue(element("#operation-line-price-1"), "20");
     await setValue(element("#operation-line-discount-amount-1"), "6");
     await click(increase);
     expect(
@@ -367,7 +370,7 @@ describe("CreateOperationForm", () => {
     ).toEqual([
       `${fr.description}*`,
       `${fr.quantity}*`,
-      `${fr.unitPriceIncludingTax}*`,
+      `${fr.unitPriceExcludingTax}*`,
       `${fr.vatRate}*`,
       fr.lineDiscountAmountIncludingTax,
       fr.lineTotalAmount,
@@ -416,7 +419,7 @@ describe("CreateOperationForm", () => {
     ).toBe(true);
     expect(dom.container.textContent).toContain(fr.clientEmailMissingHint);
     await setValue(element("#operation-line-description-1"), "  VTT carbone  ");
-    await setValue(element("#operation-line-price-1"), "48");
+    await setValue(element("#operation-line-price-1"), "40");
     await setValue(element("#operation-line-discount-amount-1"), "6");
     expect(
       (element("#operation-line-discount-description-1") as HTMLInputElement)
@@ -429,7 +432,7 @@ describe("CreateOperationForm", () => {
     ).toBe("Remise ebike carbone");
     await click(element(`button[aria-label="${fr.addBillingLine}"]`));
     await setValue(element("#operation-line-description-2"), "Étrier Avant");
-    await setValue(element("#operation-line-price-2"), "63.30");
+    await setValue(element("#operation-line-price-2"), "60");
     await setValue(element("#operation-line-vat-2"), "5.5");
     await setValue(element("#operation-line-discount-amount-2"), "10.55");
     expect(
